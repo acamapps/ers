@@ -1,0 +1,60 @@
+/* Escape Rooms brand: link this from every page */
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;600;700&display=swap');
+:root{
+  --navy:#08162e; --navy-deep:#050e1f; --surface:#10264a; --line:#28477a;
+  --sapphire:#2f66c8; --sky:#9dc2ff; --ivory:#f1f5fc; --champagne:#d8c08a; --alert:#ffa8ae;
+  --head:'Cormorant Garamond',Georgia,serif; --body:'Inter',system-ui,sans-serif;
+}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#14325f,var(--navy) 60%) var(--navy) fixed;color:var(--ivory);font:16px/1.6 var(--body)}
+main{max-width:640px;margin:auto;padding:24px 16px}
+h1,h2{font-family:var(--head);line-height:1.15;letter-spacing:.3px}
+h1{font-size:38px} h2{font-size:28px}
+h1::after{content:'';display:block;width:64px;height:2px;margin-top:10px;background:var(--champagne)}
+a{color:var(--sky)}
+header{position:sticky;top:0;background:var(--navy-deep);padding:10px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--champagne)}
+#time{font:700 22px monospace;color:var(--champagne)}
+.card{display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0;color:inherit;text-decoration:none;box-shadow:0 6px 20px #0004}
+a.card:hover,a.card:focus-visible{border-color:var(--champagne)}
+.card h2{margin:4px 0}
+.tag{font-size:12px;letter-spacing:1.5px;color:var(--sky);font-weight:700}
+.soon{opacity:.55}
+.msg{border-left:3px solid var(--sky)}
+.mono{font-family:monospace;font-size:20px;letter-spacing:2px;word-spacing:8px}
+button,input{font:inherit;border-radius:8px;border:1px solid var(--line);padding:10px 16px}
+button{background:var(--sapphire);border-color:#5d8fe6;color:#fff;font-weight:600;cursor:pointer}
+button.alt{background:var(--surface);color:var(--ivory)}
+input{display:block;width:100%;box-sizing:border-box;margin:8px 0;background:var(--navy-deep);color:var(--ivory);text-transform:uppercase}
+:focus-visible{outline:2px solid var(--champagne);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid button{min-height:70px}
+button.on{background:#b83246;border-color:#ff8b98}
+button.picked{background:var(--sky);color:var(--navy)}
+#feedback,#ge{min-height:1.5em;color:var(--alert)}
+#gate{position:fixed;inset:0;z-index:9;background:var(--navy);padding:24px;overflow:auto}
+#gf{max-width:400px;margin:15vh auto}
+
+/* Index page: game cards, up to three across */
+main.wide{max-width:1060px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:16px;margin-top:20px}
+.games .card{display:flex;flex-direction:column;margin:0;padding:20px}
+.games .card p{margin:8px 0}
+.tagline{color:var(--champagne);font:700 20px/1.3 var(--head)}
+.facts{list-style:none;padding:12px 0 0;margin:8px 0 16px;border-top:1px solid var(--line);font-size:14px}
+.facts li{margin:4px 0}
+.facts b{display:block;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--sky)}
+.btn{margin-top:auto;text-align:center;background:var(--sapphire);border:1px solid #5d8fe6;border-radius:8px;padding:10px;font-weight:700;color:#fff}
+.games small{text-align:center;margin-top:6px;opacity:.7}
+.soon{border-style:dashed}
+.soon .btn{background:transparent;border-color:var(--line)}
+
+/* Difficulty colours: green, amber, orange (d4 and d5 ready for harder games) */
+.d1{color:#5ee08f} .d2{color:#ffd55c} .d3{color:#ff9d4d} .d4{color:#ff7474} .d5{color:#d9a0ff}
+.stars{font-size:18px;letter-spacing:2px}
+/* Card hover and keyboard focus */
+.games a.card{position:relative;overflow:hidden;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease,background-color .25s ease}
+.games a.card::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--sapphire),var(--champagne));transform:scaleX(0);transform-origin:left;transition:transform .35s ease}
+.games a.card:hover,.games a.card:focus-visible{transform:translateY(-8px);background-color:#153261;border-color:var(--champagne);box-shadow:0 18px 36px #0008,0 0 24px #2f66c866}
+.games a.card:hover::before,.games a.card:focus-visible::before{transform:scaleX(1)}
+.games a.card .btn{transition:background-color .25s ease,color .25s ease}
+.games a.card:hover .btn,.games a.card:focus-visible .btn{background:var(--champagne);border-color:var(--champagne);color:var(--navy)}
+@media (prefers-reduced-motion:reduce){.games a.card,.games a.card::before{transition:none}.games a.card:hover,.games a.card:focus-visible{transform:none}}
