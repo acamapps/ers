@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outbreak</title>
+<link rel="stylesheet" href="brand.css"></head><body>
+<header><span id="where">Briefing</span><span id="time">60:00</span></header>
+<main id="app"></main>
+<script>
+const LIMIT = 60*60*1000, KEY = 'outbreak-v1';
+let s = {room:-1, end:0, hints:{}, done:false, took:0, late:false};
+try { s = Object.assign(s, JSON.parse(localStorage.getItem(KEY))||{}); } catch(e){}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} };
+const norm = t => t.toUpperCase().replace(/[^A-Z0-9]/g,'');
+// answers are scrambled so a quick peek at the code doesn't spoil them
+const hash = t => [...t].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0, 7);
+const enc = t => btoa(unescape(encodeURIComponent(t)));
+const dec = t => decodeURIComponent(escape(atob(t)));
+
+const rooms = [{"name": "Reception", "msg": "The lab locked itself when the virus escaped. The door word was sent from the old desk phone, the kind where you tap a number key again and again to get a letter.", "hints": ["TG9vayBhdCB0aGUgbGV0dGVycyBwcmludGVkIG9uIGEgcGhvbmUga2V5cGFkLg==", "NDQgbWVhbnMgcHJlc3MgNCB0d2ljZSwgd2hpY2ggZ2l2ZXMgSC4=", "VGhlIHdvcmQgaXMgSEVMSVgu"], "body": "<div class=\"card mono\">44 &nbsp; 33 &nbsp; 555 &nbsp; 444 &nbsp; 99</div><div class=\"card \">2 ABC · 3 DEF · 4 GHI · 5 JKL<br>6 MNO · 7 PQRS · 8 TUV · 9 WXYZ</div>", "ask": "Door word", "a": 269028535}, {"name": "Specimen Store", "msg": "Our keeper labelled every cage in symbols. Each symbol always stands for the same letter. Use the labels to read the sign on the next door.", "hints": ["RWFjaCBhbmltYWwgbmFtZSBoYXMgYXMgbWFueSBsZXR0ZXJzIGFzIGl0IGhhcyBzeW1ib2xzLg==", "VGhlIGFuaW1hbHMgYXJlIHJhdCwgYmVlLCBmb3ggYW5kIG93bC4=", "VGhlIHNpZ24gc2F5cyBGTE9XRVIu"], "body": "<div class=\"card mono\">🐀 ● ▲ ■<br>🐝 ◆ ★ ★<br>🦊 ✚ ♣ ♠<br>🦉 ♣ ♥ ♦</div><div class=\"card mono\">Door sign: ✚ ♦ ♣ ♥ ★ ●</div>", "ask": "Door sign", "a": 3994225954}, {"name": "Containment Seals", "msg": "Red seals are leaking. Close them all. Each control also flips the seals directly above, below and beside it.", "hints": ["RWFjaCBjb250cm9sIG5lZWRzIHByZXNzaW5nIG9uY2UgYXQgbW9zdCwgaW4gYW55IG9yZGVyLg==", "UHJlc3MgUmVzZXQsIHRoZW4gc3RhcnQgd2l0aCB0aGUgY2VudHJlIGFuZCB0aGUgYm90dG9tIHJpZ2h0Lg==", "UHJlc3MgUmVzZXQsIHRoZW4gcHJlc3M6IHRvcCBtaWRkbGUsIG1pZGRsZSBsZWZ0LCBjZW50cmUsIGJvdHRvbSByaWdodC4="], "lasers": true}, {"name": "Staff Room", "msg": "Someone spilled cocoa on the only sample. Find out who, and which floor they work on. B1 is the highest floor and B3 is the deepest.", "hints": ["U3RhcnQgd2l0aCB3aG8gY2FuIGJlIG9uIEIxLg==", "TW9zcyBpcyBvbiBCMSwgTGluZCBvbiBCMiBhbmQgT2thZm9yIG9uIEIzLg==", "TGluZCBkcmlua3MgdGhlIGNvY29hLCBzbyBlbnRlciBMSU5EMi4="], "body": "<div class=\"card \"><p>Scientists: <b>Lind, Moss, Okafor</b>. Each has a different floor and drinks tea, coffee or cocoa.</p><ul><li>Lind works one floor below Moss.</li><li>The coffee drinker works on B1.</li><li>Okafor does not drink coffee.</li><li>The tea drinker works deeper than Lind.</li></ul></div>", "ask": "Name and floor number, such as SMITH9", "a": 272843512}, {"name": "The Freezer", "msg": "The freezer password is written as atomic numbers. Swap each number for its element symbol.", "hints": ["RmluZCBlYWNoIG51bWJlciBpbiB0aGUgdGFibGUgYW5kIHdyaXRlIGl0cyBzeW1ib2wu", "VGhlIGZpcnN0IHR3byBzeW1ib2xzIGFyZSBDYSBhbmQgUmIu", "VGhlIHBhc3N3b3JkIGlzIENBUkJPTi4="], "body": "<div class=\"card mono\">20 – 37 – 8 – 7</div><div class=\"card \">H 1 · C 6 · N 7 · O 8 · Na 11<br>Ca 20 · Fe 26 · Rb 37 · Au 79</div>", "ask": "Freezer password", "a": 3898249268}, {"name": "DNA Lab", "msg": "To unlock the analyser, enter the partner strand. In DNA, A always pairs with T, and C always pairs with G.", "hints": ["UmVwbGFjZSBvbmUgbGV0dGVyIGF0IGEgdGltZSwga2VlcGluZyB0aGUgc2FtZSBvcmRlci4=", "VGhlIHN0cmFuZCBzdGFydHMgQVRHLg==", "RW50ZXIgQVRHQ0NBR1Qu"], "body": "<div class=\"card mono\">T A C G G T C A</div>", "ask": "Partner strand", "a": 1183746977}, {"name": "The Antidote", "msg": "Last step. Set the dose. Take the atomic number of the first element in the freezer password, multiply it by the number of letters on the Specimen Store door, then subtract the floor of the cocoa drinker.", "hints": ["WW91IG5lZWQgdGhyZWUgbnVtYmVycyBmcm9tIGVhcmxpZXIgcm9vbXMu", "VGhlIG51bWJlcnMgYXJlIDIwLCA2IGFuZCAyLg==", "MjAgeCA2IC0gMiA9IDExOC4="], "ask": "Dose", "a": 257201}];
+const paintings = [];
+const app = document.getElementById('app');
+let lights, picked;
+const resetLights = () => { lights = Array(9).fill(false); [1,3,4,8].forEach(flip); };
+function flip(i){ const r=Math.floor(i/3), c=i%3;
+  [[r,c],[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([y,x])=>{ if(y>=0&&y<3&&x>=0&&x<3) lights[y*3+x]=!lights[y*3+x]; }); }
+const fail = t => document.getElementById('feedback').textContent = t;
+function next(){ s.room++; if(s.room>=rooms.length){ s.done=true; s.took=LIMIT-(s.end-Date.now()); } save(); render(); scrollTo(0,0); }
+
+function render(){
+  document.getElementById('where').textContent = s.done?'Escaped':s.room<0?'Briefing':`Room ${s.room+1} of ${rooms.length}`;
+  if(s.done){ const m=Math.floor(s.took/60000), sec=Math.floor(s.took/1000)%60;
+    app.innerHTML=`<h1>Antidote ready!</h1><p>The vents hiss, the warning lights turn green and the lab doors slide open. You have saved the city.</p><p class="card">Your time, including hint penalties: <b>${m} min ${sec} sec</b>${s.took>LIMIT?'. Over the hour, but out!':''}</p><button onclick="restart()">Play again</button><p><a href="index.html">← All escape rooms</a></p>`; return; }
+  if(s.room<0){ app.innerHTML=`<h1>Outbreak</h1><p>A virus has escaped inside an abandoned lab. Find the antidote before lockdown becomes permanent. Dr Vale will guide you by radio.</p><p class="card">You have <b>60 minutes</b>. Each room has 3 hints, and each hint costs 1 minute. The last hint gives the answer. Share one screen and work as a team.</p><button id="go">Start the clock</button>`;
+    document.getElementById('go').onclick=()=>{ s.end=Date.now()+LIMIT; next(); }; return; }
+  const r=rooms[s.room], used=s.hints[s.room]||0;
+  let h=`<h2>${r.name}</h2>`;
+  if(r.msg) h+=`<p class="card msg">📻 <b>Dr Vale:</b> ${r.msg}</p>`;
+  h+=r.body||'';
+  if(r.gallery) h+='<div class="grid">'+paintings.map(p=>`<div class="card" style="margin:0;text-align:center"><div style="font-size:30px">${p[2]}</div>${p[0]}<br><small>${p[1]}</small></div>`).join('')+'</div>';
+  if(r.lasers) h+='<div class="grid">'+lights.map((on,i)=>`<button class="${on?'on':'alt'}" data-l="${i}">${on?'LEAKING':'sealed'}</button>`).join('')+'</div><p><button class="alt" id="reset">Reset</button></p>';
+  if(r.weights) h+='<div class="grid">'+[3,8,11,17,19,23].map(w=>`<button class="${picked.has(w)?'picked':'alt'}" data-w="${w}">${w} g</button>`).join('')+'</div><p><button id="swap">Make the swap</button></p>';
+  if(r.ask) h+=`<form id="f"><label>${r.ask}<input id="in" autocomplete="off"></label><button>Enter</button></form>`;
+  h+='<p id="feedback" role="status"></p>';
+  h+=r.hints.slice(0,used).map((t,i)=>`<p class="card">💡 Hint ${i+1}: ${dec(t)}</p>`).join('');
+  if(used<3) h+=`<p><button class="alt" id="hint">Get hint ${used+1} (−1 minute)</button></p>`;
+  h+='<details><summary>Radio message log</summary>'+rooms.slice(0,s.room+1).filter(x=>x.msg).map(x=>`<p class="card msg">${x.msg}</p>`).join('')+'</details>';
+  app.innerHTML=h;
+  const f=document.getElementById('f');
+  if(f) f.onsubmit=e=>{ e.preventDefault(); hash(norm(document.getElementById('in').value))===r.a ? next() : fail('Access denied. Try again.'); };
+  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ flip(+b.dataset.l); lights.some(x=>x)?render():next(); });
+  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{ const w=+b.dataset.w; picked.has(w)?picked.delete(w):picked.add(w); render(); });
+  const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
+  on('reset',()=>{ resetLights(); render(); });
+  on('swap',()=>{ const sum=[...picked].reduce((a,b)=>a+b,0); picked.size===3&&sum===47 ? next() : fail(`Alarm warning! You chose ${picked.size} bag(s) weighing ${sum} g.`); });
+  on('hint',()=>{ s.hints[s.room]=used+1; s.end-=60000; save(); render(); });
+}
+function restart(){ try{localStorage.removeItem(KEY)}catch(e){} location.reload(); }
+function tick(){
+  if(s.done) return;
+  const left = s.end ? s.end-Date.now() : LIMIT, el=document.getElementById('time');
+  if(left<=0){ el.textContent="TIME'S UP"; if(!s.late){ s.late=true; save(); alert("Time's up! The guards are on their way. You can still finish the game."); } return; }
+  const t=Math.ceil(left/1000); el.textContent=`${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
+}
+resetLights(); picked=new Set(); render(); tick(); setInterval(tick,500);
+document.querySelector('header').ondblclick=()=>{ if(confirm('Restart the whole game?')) restart(); };
+</script><div id="gate">
+<form id="gf"><h1>Outbreak</h1>
+<label>Crew password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>
+<p id="ge" role="status"></p><p><a href="index.html">← All escape rooms</a></p></form></div>
+<script>
+// Only a SHA-256 fingerprint of the password is stored.
+// To change it: open this page in a browser, press F12, choose Console and run
+//   await fingerprint('NEWPASSWORD')
+// then paste the result below.
+const PASSWORD_HASH = '937f8c0d343495157d466ad54a0fde7ed5006e208e87b983551933f8e6d60f37';
+async function fingerprint(t){
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t.trim()));
+  return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+const behind = document.querySelectorAll('header, main');
+const unlock = () => { document.getElementById('gate').remove(); behind.forEach(e=>e.inert=false); };
+behind.forEach(e=>e.inert=true);
+let open = false; try { open = sessionStorage.getItem('outbreak-open')===PASSWORD_HASH; } catch(e){}
+if(open) unlock();
+else document.getElementById('gf').onsubmit = async e => { e.preventDefault();
+  if(await fingerprint(document.getElementById('gp').value)===PASSWORD_HASH){ try{sessionStorage.setItem('outbreak-open',PASSWORD_HASH)}catch(x){} unlock(); }
+  else document.getElementById('ge').textContent='Wrong password.'; };
+</script>
+</body></html>
