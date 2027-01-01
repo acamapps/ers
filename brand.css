@@ -67,3 +67,84 @@ header .back:hover{border-color:var(--champagne)}
 
 /* Clock warning on each briefing */
 .warn{border-color:var(--champagne)}
+
+/* ===== Countdown ring, sounds, animation and puzzle pictures ===== */
+header{z-index:5;gap:8px}
+header .right{display:flex;align-items:center;gap:8px}
+#mute{background:var(--surface);border-color:var(--line);padding:4px 8px}
+#clock{display:flex;align-items:center;gap:8px}
+#ring{width:56px;height:56px;flex:none}
+#ring path{fill:none;stroke-width:9}
+#ring .track{stroke:#ffffff14}
+#ring .seg{transition:opacity .4s}
+#time{min-width:5ch;text-align:right;white-space:nowrap}
+#clock.low #ring{animation:pulse 1s infinite}
+#clock.low #time{color:var(--alert)}
+#clock.hit{animation:shake .5s}
+#clock.hit #time{color:var(--alert)}
+@media (max-width:480px){header{padding:8px 10px}header .back span{display:none}#time{font-size:18px}#ring{width:48px;height:48px}}
+input.asis{text-transform:none}
+button:disabled{opacity:.6;cursor:default}
+.penalty{border-color:var(--alert)}
+.fame-link{margin-left:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:12;background:#b83246;color:#fff;font-weight:700;padding:10px 18px;border-radius:24px;box-shadow:0 8px 24px #0008;width:max-content;max-width:90vw;text-align:center}
+.unlocked{position:fixed;inset:0;z-index:10;background:#050e1fd9;display:grid;place-items:center;text-align:center}
+.unlocked span{display:block;font-size:90px;animation:pop .5s}
+.unlocked b{font:700 40px var(--head);color:var(--champagne)}
+.confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:11;pointer-events:none;animation:fall linear forwards}
+.enter{animation:enter .45s}
+.shake{animation:shake .45s}
+.scene{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;font-family:var(--body)}
+.blink{animation:blink 1.4s infinite}
+.float{animation:float 3s ease-in-out infinite}
+.sweep{animation:sweep 5s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0}
+.switches button{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px}
+.switches svg{width:44px;height:44px}
+.switches small{font-size:11px;letter-spacing:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}
+.tile{background:none;border:2px solid transparent;padding:4px;width:84px;color:inherit}
+.tile svg{display:block;width:100%;height:auto}
+.tile.picked{background:#9dc2ff33;border-color:var(--champagne);color:inherit;transform:translateY(-4px)}
+.center{text-align:center}
+table.board,table.data{width:100%;border-collapse:collapse;background:var(--surface);border-radius:12px;overflow:hidden}
+.board th,.board td,.data th,.data td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+.board td{overflow-wrap:anywhere}
+@keyframes pulse{50%{transform:scale(1.12)}}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@keyframes pop{from{transform:scale(.2) rotate(-20deg)}70%{transform:scale(1.25)}}
+@keyframes enter{from{opacity:0;transform:translateY(16px)}}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+@keyframes blink{50%{opacity:.15}}
+@keyframes float{50%{transform:translateY(-7px)}}
+@keyframes sweep{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}
+@media (prefers-reduced-motion:reduce){.enter,.shake,.blink,.float,.sweep,#clock.low #ring,#clock.hit,.unlocked span{animation:none}.confetti{display:none}}
+
+/* Broken phone */
+.phone{max-width:280px;margin:16px auto;background:linear-gradient(#b8432f,#7d2418);border-radius:28px;padding:18px;box-shadow:0 12px 30px #0008}
+.screen{background:#a9c7a0;color:#14240f;border-radius:8px;padding:10px;font:700 18px monospace;min-height:74px;text-align:center}
+.screen big{display:block;font-size:34px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.keys button{background:#f1e9da;color:#222;border:0;border-radius:50%;aspect-ratio:1;padding:0;font-size:22px;line-height:1}
+.keys button small{display:block;font-size:10px;letter-spacing:1px;height:12px}
+.keys button .scratch{color:#9a8f7c;text-decoration:line-through}
+.keys button:active{transform:scale(.92)}
+.note{background:#ffe27a;color:#2b2300;border:0;transform:rotate(-1.5deg);font:700 22px monospace;text-align:center;max-width:360px;margin:14px auto}
+.note small{display:block;font:600 13px var(--body)}
+/* Periodic table */
+.ptable-wrap{overflow-x:auto;margin:12px 0}
+.ptable{display:grid;grid-template-columns:repeat(18,minmax(30px,1fr));gap:2px;min-width:590px}
+.ptable div{background:var(--surface);border:1px solid var(--line);border-radius:4px;text-align:center;font-weight:700;font-size:13px;line-height:1.1;padding:2px 0}
+.ptable div small{display:block;font-size:8px;font-weight:400;color:var(--sky)}
+.frost{background:linear-gradient(135deg,#dff3ff,#9fcbe8);color:#08162e;text-align:center}
+/* Lamps, vials */
+.lamps{display:grid;grid-template-columns:repeat(5,56px);justify-content:center;gap:10px;text-align:center;font:700 20px monospace}
+.lamps i{width:34px;height:34px;border-radius:50%;margin:auto;background:#1b2436;box-shadow:inset 0 2px 5px #000a}
+.lamps i.lit{background:#5ee08f;box-shadow:0 0 14px #5ee08f}
+.lamps hr{grid-column:1/-1;width:100%;border:0;border-top:1px solid var(--line);margin:0}
+.strip{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;text-align:center;font-weight:700}
+.strip div{background:var(--surface);border:1px solid var(--line);border-radius:4px}
+.strip small{display:block;font-size:10px;color:var(--champagne)}
+.board td{white-space:nowrap}
+.board td:nth-child(2){white-space:normal;overflow-wrap:anywhere}
+#cert{margin:0 8px 8px 0}
+.frost{font-size:18px;letter-spacing:0;word-spacing:2px}

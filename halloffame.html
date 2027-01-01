@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hall of Fame · Escape Rooms</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand.css"></head><body><main>
+<p><a href="index.html">← All escape rooms</a></p>
+<h1>🏆 Hall of Fame</h1>
+<p>The fastest approved teams for each mission. Times include penalties.</p>
+<h2 id="cup">⚽ The Missing Cup</h2><div data-game="cup"></div>
+<h2 id="heist">💎 The Midnight Star Heist</h2><div data-game="heist"></div>
+<h2 id="outbreak">🧪 Outbreak</h2><div data-game="outbreak"></div>
+<footer style="text-align:center;margin-top:32px;opacity:.7;font-size:14px">acamapps 2026</footer>
+</main>
+<script src="config.js"></script>
+<script src="hall.js"></script>
+<script>document.querySelectorAll('[data-game]').forEach(box=>Fame.show(box, box.dataset.game));</script>
+</body></html>

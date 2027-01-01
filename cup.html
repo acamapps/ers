@@ -5,65 +5,72 @@
 <link rel="stylesheet" href="brand.css"></head><body>
 <header><a class="back" href="index.html">← All games</a><span id="where">Briefing</span><span id="time">60:00</span></header>
 <main id="app"></main>
+<script src="config.js"></script>
+<script src="hall.js"></script>
+<script src="certificate.js"></script>
+<script src="engine.js"></script>
 <script>
-const LIMIT = 60*60*1000, KEY = 'missing-cup-v1';
-let s = {room:-1, end:0, hints:{}, done:false, took:0, late:false};
-try { s = Object.assign(s, JSON.parse(localStorage.getItem(KEY))||{}); } catch(e){}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} };
-const norm = t => t.toUpperCase().replace(/[^A-Z0-9]/g,'');
-// answers are scrambled so a quick peek at the code doesn't spoil them
-const hash = t => [...t].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0, 7);
-const enc = t => btoa(unescape(encodeURIComponent(t)));
-const dec = t => decodeURIComponent(escape(atob(t)));
+const {scene} = Game;
+const shirt = (n, fill='#c8384c') => `<svg viewBox="0 0 80 80" aria-hidden="true"><path d="M26 8 8 20l8 16 9-4v40h30V32l9 4 8-16L54 8c-3 6-8 9-14 9S29 14 26 8Z" fill="${fill}" stroke="#fff" stroke-width="2"/><text x="40" y="56" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">${n}</text></svg>`;
+const ball = (x,y,r) => `<g transform="translate(${x} ${y})"><g class="float"><circle r="${r}" fill="#fff"/><path d="M0 ${-r*.4}l${r*.38} ${r*.28}-${r*.15} ${r*.45}h-${r*.46}l-${r*.15}-${r*.45}z" fill="#111"/></g></g>`;
+const trophy = (x,y,k=1) => `<g transform="translate(${x} ${y}) scale(${k})" fill="#ffd55c"><path d="M-28-40h56v18c0 20-12 34-28 34s-28-14-28-34z"/><path d="M-28-32h-14c0 18 8 24 18 24M28-32h14c0 18-8 24-18 24" fill="none" stroke="#ffd55c" stroke-width="6"/><path d="M-6 10h12v20H-6zM-22 30h44v10h-44z"/></g>`;
+const pitch = '<path d="M0 125h600v45H0z" fill="#1f7a3f"/><path d="M0 140h600" stroke="#fff" stroke-width="2" opacity=".5"/>';
 
-const rooms = [{"name": "The Tunnel", "msg": "Someone's nicked the cup and kick-off is in an hour! First, get into the stadium. The groundsman wrote the door password on the wall, but he's a bit backwards.", "body": "<div class=\"card mono\">ELTSIHW</div>", "ask": "Password", "a": 1349451083, "hints": ["VHJ5IHJlYWRpbmcgaXQgaW4gYSBkaWZmZXJlbnQgZGlyZWN0aW9uLg==", "UmVhZCBpdCBmcm9tIHJpZ2h0IHRvIGxlZnQu", "VGhlIHBhc3N3b3JkIGlzIFdISVNUTEUu"]}, {"name": "The Changing Room", "msg": "The kit man hides his locker code in shirt numbers. 1 means A, 2 means B, and so on up the alphabet.", "body": "<div class=\"card mono\">👕7 &nbsp; 👕15 &nbsp; 👕1 &nbsp; 👕12</div>", "ask": "Locker code", "a": 8657818, "hints": ["VHVybiBlYWNoIG51bWJlciBpbnRvIGEgbGV0dGVyLg==", "VGhlIGZpcnN0IGxldHRlciBpcyBHIGFuZCB0aGUgc2Vjb25kIGlzIE8u", "VGhlIGNvZGUgaXMgR09BTC4="]}, {"name": "The Floodlights", "msg": "It's pitch black out here. Get all nine floodlights on. Each switch also flips the ones directly above, below and beside it.", "lasers": true, "hints": ["WW91IG9ubHkgbmVlZCB0byBwcmVzcyB0d28gc3dpdGNoZXMu", "VGhpbmsgYWJvdXQgb3Bwb3NpdGUgY29ybmVycy4=", "UHJlc3MgUmVzZXQsIHRoZW4gdG9wIGxlZnQgYW5kIGJvdHRvbSByaWdodC4="]}, {"name": "The Team Sheet", "msg": "Our only witness is the striker. Work out who that is from the team sheet.", "body": "<div class=\"card\"><p>Players: <b>Jay, Kit, Leo</b>. One is the goalkeeper, one a defender and one the striker.</p><ul><li>Jay wears big gloves to do his job.</li><li>Leo never plays up front.</li></ul></div>", "ask": "Striker's name", "a": 282959, "hints": ["V2hpY2ggcG9zaXRpb24gd2VhcnMgZ2xvdmVzPw==", "SmF5IGlzIHRoZSBnb2Fsa2VlcGVyLiBOb3csIHdoZXJlIGNhbiBMZW8gcGxheT8=", "VGhlIHN0cmlrZXIgaXMgS0lULg=="]}, {"name": "The Press Box", "msg": "Kit saw the thief run into the box numbered with the league winners' points. A win is 3 points, a draw is 1 and a loss is nothing.", "body": "<div class=\"card mono\">Rovers: W4 D1 L2<br>United: W3 D3 L1<br>City: W2 D4 L1</div>", "ask": "Box number", "a": 8297, "hints": ["V29yayBvdXQgdGhlIHBvaW50cyBmb3IgYWxsIHRocmVlIHRlYW1zLg==", "VW5pdGVkIGhhdmUgMTIgcG9pbnRzIGFuZCBDaXR5IGhhdmUgMTAu", "Um92ZXJzIHdpbiB3aXRoIDEzIHBvaW50cy4="]}, {"name": "The Kit Room", "msg": "The kit room lock wants exactly three shirts that add up to 23. Tap three, then try the lock.", "weights": true, "hints": ["RXhhY3RseSB0aHJlZSBzaGlydHMsIG5vIG1vcmUgYW5kIG5vIGZld2VyLg==", "T25lIGFuc3dlciB1c2VzIHRoZSBudW1iZXIgMTAgc2hpcnQu", "Q2hvb3NlIDQsIDkgYW5kIDEwLg=="]}, {"name": "The Trophy Cabinet", "msg": "There it is, locked in the cabinet! The last password is what you'll be if you win today. The thief has jumbled it up.", "body": "<div class=\"card mono\">PIONCHAMS</div>", "ask": "Final password", "a": 2846077155, "hints": ["SXQgaXMgb25lIHdvcmQgd2l0aCBuaW5lIGxldHRlcnMu", "SXQgYmVnaW5zIHdpdGggQ0hBTVAu", "VGhlIHBhc3N3b3JkIGlzIENIQU1QSU9OUy4="]}];
-const paintings = [];
-
-const app = document.getElementById('app');
-let lights, picked;
-const resetLights = () => { lights = Array(9).fill(false); [0,8].forEach(flip); };
-function flip(i){ const r=Math.floor(i/3), c=i%3;
-  [[r,c],[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([y,x])=>{ if(y>=0&&y<3&&x>=0&&x<3) lights[y*3+x]=!lights[y*3+x]; }); }
-const fail = t => document.getElementById('feedback').textContent = t;
-function next(){ s.room++; if(s.room>=rooms.length){ s.done=true; s.took=LIMIT-(s.end-Date.now()); } save(); render(); scrollTo(0,0); }
-
-function render(){
-  document.getElementById('where').textContent = s.done?'Escaped':s.room<0?'Briefing':`Room ${s.room+1} of ${rooms.length}`;
-  if(s.done){ const m=Math.floor(s.took/60000), sec=Math.floor(s.took/1000)%60;
-    app.innerHTML=`<h1>Get in! You saved the final!</h1><p>You lift the cup out of the cabinet and sprint down the tunnel as the crowd roars. 🏆⚽</p><p class="card">Your time, including hint penalties: <b>${m} min ${sec} sec</b>${s.took>LIMIT?'. Over the hour, but out!':''}</p><button onclick="restart()">Play again</button><p><a href="index.html">← All escape rooms</a></p>`; return; }
-  if(s.room<0){ app.innerHTML=`<h1>The Missing Cup</h1><p>The cup has vanished an hour before the final. Your team has to find it before kick-off. Coach will guide you by radio.</p><p class="card">You have <b>60 minutes</b>. Each room has 3 hints, and each hint costs 1 minute. The last hint gives the answer. Share one screen and work as a team.</p><p class="card warn">⏱️ <b>Once the clock starts, it cannot be paused.</b> It keeps running if you go back to All games, or close the page and return later. Make sure your team is ready before you start.</p><button id="go">Start the clock</button>`;
-    document.getElementById('go').onclick=()=>{ s.end=Date.now()+LIMIT; next(); }; return; }
-  const r=rooms[s.room], used=s.hints[s.room]||0;
-  let h=`<h2>${r.name}</h2>`;
-  if(r.msg) h+=`<p class="card msg">📻 <b>Coach:</b> ${r.msg}</p>`;
-  h+=r.body||'';
-  if(r.gallery) h+='<div class="grid">'+paintings.map(p=>`<div class="card" style="margin:0;text-align:center"><div style="font-size:30px">${p[2]}</div>${p[0]}<br><small>${p[1]}</small></div>`).join('')+'</div>';
-  if(r.lasers) h+='<div class="grid">'+lights.map((on,i)=>`<button class="${on?'on':'alt'}" data-l="${i}">${on?'OFF':'💡 ON'}</button>`).join('')+'</div><p><button class="alt" id="reset">Reset</button></p>';
-  if(r.weights) h+='<div class="grid">'+[2,4,7,9,10,11].map(w=>`<button class="${picked.has(w)?'picked':'alt'}" data-w="${w}">👕 ${w}</button>`).join('')+'</div><p><button id="swap">Try the lock</button></p>';
-  if(r.ask) h+=`<form id="f"><label>${r.ask}<input id="in" autocomplete="off"></label><button>Enter</button></form>`;
-  h+='<p id="feedback" role="status"></p>';
-  h+=r.hints.slice(0,used).map((t,i)=>`<p class="card">💡 Hint ${i+1}: ${dec(t)}</p>`).join('');
-  if(used<3) h+=`<p><button class="alt" id="hint">Get hint ${used+1} (−1 minute)</button></p>`;
-  h+='<details><summary>Radio message log</summary>'+rooms.slice(0,s.room+1).filter(x=>x.msg).map(x=>`<p class="card msg">${x.msg}</p>`).join('')+'</details>';
-  app.innerHTML=h;
-  const f=document.getElementById('f');
-  if(f) f.onsubmit=e=>{ e.preventDefault(); hash(norm(document.getElementById('in').value))===r.a ? next() : fail('Access denied. Try again.'); };
-  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ flip(+b.dataset.l); lights.some(x=>x)?render():next(); });
-  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{ const w=+b.dataset.w; picked.has(w)?picked.delete(w):picked.add(w); render(); });
-  const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
-  on('reset',()=>{ resetLights(); render(); });
-  on('swap',()=>{ const sum=[...picked].reduce((a,b)=>a+b,0); picked.size===3&&sum===23 ? next() : fail(`No luck! You chose ${picked.size} shirt(s) adding up to ${sum}.`); });
-  on('hint',()=>{ s.hints[s.room]=used+1; s.end-=60000; save(); render(); });
-}
-function restart(){ try{localStorage.removeItem(KEY)}catch(e){} location.reload(); }
-function tick(){
-  if(s.done) return;
-  const left = s.end ? s.end-Date.now() : LIMIT, el=document.getElementById('time');
-  if(left<=0){ el.textContent="TIME'S UP"; if(!s.late){ s.late=true; save(); alert("Full time! You're into stoppage time. You can still finish the game."); } return; }
-  const t=Math.ceil(left/1000); el.textContent=`${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
-}
-resetLights(); picked=new Set(); render(); tick(); setInterval(tick,500);
-document.querySelector('header').ondblclick=()=>{ if(confirm('Restart the whole game?')) restart(); };
+Game.start({
+id:'cup', title:'The Missing Cup', key:'missing-cup-v2', minutes:15, guide:'Coach',
+lateText:"Full time! You're into stoppage time. You can still finish the game.",
+cover: scene('An empty trophy stand in a floodlit stadium', pitch+'<path d="M260 125h80l-12-30h-56z" fill="#d8c08a"/><text x="300" y="80" text-anchor="middle" font-size="54" fill="#9dc2ff" class="blink">?</text>'+ball(120,120,18)+ball(480,120,18)),
+intro:'<b>Mini mission · 15 minutes · great for younger players.</b> The cup has vanished just before the final. Your team has to find it before kick-off. Coach will guide you by radio.',
+winTitle:'Get in! You saved the final!',
+winArt: scene('The cup is back', pitch+trophy(300,80,1.5)+ball(140,115,18)+ball(460,115,18)),
+winText:'You lift the cup out of the cabinet and sprint down the tunnel as the crowd roars. 🏆⚽',
+rooms:[
+{name:'The Tunnel',
+ art: scene('A dark players tunnel with a locked door','<path d="M150 170V70a150 60 0 0 1 300 0v100" fill="#02060f" stroke="#28477a" stroke-width="8"/><rect x="260" y="60" width="80" height="110" rx="6" fill="#7a4b22"/><circle cx="325" cy="118" r="5" fill="#ffd55c"/><circle cx="300" cy="30" r="8" fill="#ffd55c" class="blink"/>'),
+ msg:"Someone's nicked the cup and kick-off is coming! First, get into the stadium. The groundsman wrote the door password on the wall, but he's a bit backwards.",
+ body:'<div class="card mono center">ELTSIHW</div>', ask:'Password', a:1349451083,
+ hints:['VHJ5IHJlYWRpbmcgaXQgaW4gYSBkaWZmZXJlbnQgZGlyZWN0aW9uLg==','UmVhZCBpdCBmcm9tIHJpZ2h0IHRvIGxlZnQu','VGhlIHBhc3N3b3JkIGlzIFdISVNUTEUu']},
+{name:'The Changing Room',
+ art: scene('Lockers in the changing room',[0,1,2,3,4,5].map(i=>`<rect x="${75+i*78}" y="25" width="60" height="110" rx="4" fill="${i==3?'#2f66c8':'#28477a'}"/><path d="M${90+i*78} 45h30M${90+i*78} 55h30" stroke="#9dc2ff" stroke-width="3"/><circle cx="${122+i*78}" cy="90" r="4" fill="#d8c08a"/>`).join('')+'<path d="M40 150h520" stroke="#d8c08a" stroke-width="8"/>'),
+ msg:'The kit man hides his locker code in shirt numbers. 1 means A, 2 means B, and so on up the alphabet.',
+ body:`<div class="row">${[7,15,1,12].map(n=>`<div class="tile float">${shirt(n)}</div>`).join('')}</div>`, ask:'Locker code', a:8657818,
+ hints:['VHVybiBlYWNoIG51bWJlciBpbnRvIGEgbGV0dGVyLg==','VGhlIGZpcnN0IGxldHRlciBpcyBHIGFuZCB0aGUgc2Vjb25kIGlzIE8u','VGhlIGNvZGUgaXMgR09BTC4=']},
+{name:'The Floodlights',
+ art: scene('A pitch at night','<path d="M0 125h600v45H0z" fill="#123d24"/><path d="M80 130V40M520 130V40" stroke="#5b6d8f" stroke-width="6"/><rect x="55" y="22" width="50" height="24" fill="#1b2436"/><rect x="495" y="22" width="50" height="24" fill="#1b2436"/><g fill="#fff"><circle class="blink" cx="200" cy="30" r="2"/><circle class="blink" cx="330" cy="55" r="2"/><circle class="blink" cx="420" cy="22" r="2"/></g>','#040a18'),
+ msg:"It's pitch black out here. Get all nine floodlights on. Each switch also flips the ones directly above, below and beside it.",
+ flip:{start:[0,8], bad:'OFF', good:'ON', icon:on=>`<svg viewBox="0 0 40 40"><path d="M20 4a11 11 0 0 1 6 20v5H14v-5A11 11 0 0 1 20 4z" fill="${on?'#3a2730':'#ffe27a'}"/><path d="M15 33h10M17 37h6" stroke="#fff" stroke-width="2"/></svg>`},
+ hints:['WW91IG9ubHkgbmVlZCB0byBwcmVzcyB0d28gc3dpdGNoZXMu','VGhpbmsgYWJvdXQgb3Bwb3NpdGUgY29ybmVycy4=','UHJlc3MgUmVzZXQsIHRoZW4gdG9wIGxlZnQgYW5kIGJvdHRvbSByaWdodC4=']},
+{name:'The Team Sheet',
+ art: scene('A football pitch tactics board','<rect x="100" y="15" width="400" height="140" fill="#1f7a3f" stroke="#fff" stroke-width="3"/><path d="M300 15v140" stroke="#fff" stroke-width="3"/><circle cx="300" cy="85" r="30" fill="none" stroke="#fff" stroke-width="3"/><path d="M100 55h45v60h-45M500 55h-45v60h45" fill="none" stroke="#fff" stroke-width="3"/><g font-size="22" font-weight="700" text-anchor="middle" fill="#ffd55c"><text class="float" x="125" y="93">?</text><text class="float" x="215" y="70">?</text><text class="float" x="400" y="110">?</text></g>'),
+ msg:'Our only witness is the striker. Work out who that is from the team sheet.',
+ body:'<div class="card"><p>Players: <b>Jay, Kit, Leo</b>. One is the goalkeeper, one a defender and one the striker.</p><ul><li>Jay wears big gloves to do his job.</li><li>Leo never plays up front.</li></ul></div>',
+ ask:"Striker's name", a:282959,
+ hints:['V2hpY2ggcG9zaXRpb24gd2VhcnMgZ2xvdmVzPw==','SmF5IGlzIHRoZSBnb2Fsa2VlcGVyLiBOb3csIHdoZXJlIGNhbiBMZW8gcGxheT8=','VGhlIHN0cmlrZXIgaXMgS0lULg==']},
+{name:'The Press Box',
+ art: scene('Press boxes high in the stand',[0,1,2,3].map(i=>`<rect x="${70+i*125}" y="30" width="95" height="70" rx="6" fill="#ffd55c" opacity=".25"/><rect x="${70+i*125}" y="30" width="95" height="70" rx="6" fill="none" stroke="#9dc2ff" stroke-width="4"/><text x="${117+i*125}" y="75" text-anchor="middle" font-size="30" fill="#fff">?</text>`).join('')+[...Array(20)].map((_,i)=>`<circle cx="${20+i*30}" cy="${140+i%2*12}" r="9" fill="${['#c8384c','#9dc2ff','#d8c08a'][i%3]}"/>`).join('')),
+ msg:'Kit saw the thief run into the box numbered with the league winners\' points. A win is 3 points, a draw is 1 and a loss is nothing.',
+ body:'<table class="data"><tr><th>Team</th><th>Won</th><th>Drawn</th><th>Lost</th></tr><tr><td>Rovers</td><td>4</td><td>1</td><td>2</td></tr><tr><td>United</td><td>3</td><td>3</td><td>1</td></tr><tr><td>City</td><td>2</td><td>4</td><td>1</td></tr></table>',
+ ask:'Box number', a:8297,
+ hints:['V29yayBvdXQgdGhlIHBvaW50cyBmb3IgYWxsIHRocmVlIHRlYW1zLg==','VW5pdGVkIGhhdmUgMTIgcG9pbnRzIGFuZCBDaXR5IGhhdmUgMTAu','Um92ZXJzIHdpbiB3aXRoIDEzIHBvaW50cy4=']},
+{name:'The Kit Room',
+ art: scene('Shirts hanging on a rail','<path d="M60 40h480" stroke="#d8c08a" stroke-width="6"/>'+[0,1,2,3,4].map(i=>`<g transform="translate(${100+i*100} 40)"><g class="sweep"><path d="M0 0v18M-14 18-36 32l10 18 9-5v55h34V45l9 5 10-18-22-14z" fill="${['#c8384c','#2f66c8','#1f7a3f','#d8912f','#7b4fc0'][i]}" stroke="#fff"/></g></g>`).join('')),
+ msg:'The kit room lock wants exactly three shirts that add up to 23. Tap three, then try the lock.',
+ mount(box, api){
+  const picked = api.ui.picked || (api.ui.picked=new Set());
+  box.innerHTML='<div class="row">'+[2,4,7,9,10,11].map(w=>`<button type="button" class="tile ${picked.has(w)?'picked':''}" data-w="${w}" aria-pressed="${picked.has(w)}" aria-label="Shirt ${w}">${shirt(w,'#2f66c8')}</button>`).join('')+'</div><p class="center"><button type="button" id="try">Try the lock</button></p>';
+  box.querySelectorAll('[data-w]').forEach(t=>t.onclick=()=>{ const w=+t.dataset.w; picked.has(w)?picked.delete(w):picked.add(w); t.classList.toggle('picked'); t.setAttribute('aria-pressed',picked.has(w)); api.sfx.click(); });
+  box.querySelector('#try').onclick=()=>{ const sum=[...picked].reduce((a,b)=>a+b,0);
+   if(picked.size!==3) return api.note(`Choose exactly three shirts first (you have ${picked.size}).`);
+   sum===23 ? api.solve() : api.wrong(`No luck! Those add up to ${sum}.`); };
+ },
+ hints:['RXhhY3RseSB0aHJlZSBzaGlydHMsIG5vIG1vcmUgYW5kIG5vIGZld2VyLg==','T25lIGFuc3dlciB1c2VzIHRoZSBudW1iZXIgMTAgc2hpcnQu','Q2hvb3NlIDQsIDkgYW5kIDEwLg==']},
+{name:'The Trophy Cabinet',
+ art: scene('The cup locked in a glass cabinet','<rect x="220" y="12" width="160" height="150" fill="#9dc2ff22" stroke="#d8c08a" stroke-width="6"/>'+trophy(300,90,1.1)+'<path d="M235 25l30 0-30 40z" fill="#fff" opacity=".25"/><rect x="284" y="138" width="32" height="20" rx="4" fill="#c8384c" class="blink"/>'),
+ msg:"There it is, locked in the cabinet! The last password is what you'll be if you win today. The thief has jumbled it up.",
+ body:`<div class="row">${[...'PIONCHAMS'].map((c,i)=>`<span class="card float mono" style="margin:0;padding:8px 12px;animation-delay:${i*.15}s">${c}</span>`).join('')}</div>`,
+ ask:'Final password', a:2846077155,
+ hints:['SXQgaXMgb25lIHdvcmQgd2l0aCBuaW5lIGxldHRlcnMu','SXQgYmVnaW5zIHdpdGggQ0hBTVAu','VGhlIHBhc3N3b3JkIGlzIENIQU1QSU9OUy4=']}
+]});
 </script><div id="gate">
 <form id="gf"><h1>The Missing Cup</h1>
 <label>Team password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>

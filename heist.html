@@ -5,94 +5,79 @@
 <link rel="stylesheet" href="brand.css"></head><body>
 <header><a class="back" href="index.html">← All games</a><span id="where">Briefing</span><span id="time">60:00</span></header>
 <main id="app"></main>
+<script src="config.js"></script>
+<script src="hall.js"></script>
+<script src="certificate.js"></script>
+<script src="engine.js"></script>
 <script>
-const LIMIT = 60*60*1000, KEY = 'midnight-star-v1';
-let s = {room:-1, end:0, hints:{}, done:false, took:0, late:false};
-try { s = Object.assign(s, JSON.parse(localStorage.getItem(KEY))||{}); } catch(e){}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} };
-const norm = t => t.toUpperCase().replace(/[^A-Z0-9]/g,'');
-// answers are scrambled so a quick peek at the code doesn't spoil them
-const hash = t => [...t].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0, 7);
-const enc = t => btoa(unescape(encodeURIComponent(t)));
-const dec = t => decodeURIComponent(escape(atob(t)));
+const {scene} = Game;
+const gem = (x,y,k=1) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="float"><path d="M-30-10-15-28h30L30-10 0 28Z" fill="#6fb2ff" stroke="#fff" stroke-width="2"/><path d="M-30-10h60M-15-28-8-10 0 28 8-10l7-18" fill="none" stroke="#fff" opacity=".7"/></g></g>`;
+const guard = (x,c) => `<g transform="translate(${x} 60)"><circle r="16" cy="0" fill="#e7b48f"/><path d="M-18-6c2-22 34-22 36 0z" fill="#10264a"/><path d="M-26 70c0-70 52-70 52 0z" fill="${c}"/></g>`;
+const paintings=[['Lantern Street',1849,'🌙'],['Orchard Morning',1688,'☀️'],['Vesper Harbour',1702,'🌙'],['Tide at Dusk',1903,'🌙'],['Noon Market',1760,'☀️'],['Autumn Fields',1755,'🌙'],['Portrait of a Duke',1820,'👑'],['Under the Willows',1801,'🌙'],['Golden Meadow',1877,'☀️']];
+const frame = (p,i) => { const night=p[2]==='🌙', duke=p[2]==='👑';
+ return `<figure class="card center" style="margin:0;padding:8px"><svg viewBox="0 0 100 70" style="width:100%;border:4px solid #d8c08a" aria-hidden="true"><rect width="100" height="70" fill="${night?'#101f45':duke?'#4a1f2c':'#8ecdf0'}"/>${duke?'<circle cx="50" cy="28" r="13" fill="#e7b48f"/><path d="M26 70c0-40 48-40 48 0z" fill="#2f66c8"/>':`<path d="M0 ${48+i%3*4}Q25 ${30+i%4*6} 50 ${50-i%2*6}T100 ${44+i%3*5}V70H0Z" fill="${night?'#25406e':'#4c9a54'}"/>`}</svg><div style="font-size:24px">${p[2]}</div><small><b>${p[0]}</b><br>${p[1]}</small></figure>`; };
+const lampRows=['10010','00001','10110','00101','01110'];
+const bags=[['Red',34,'#c8384c'],['Blue',31,'#2f66c8'],['Green',26,'#1f8a4c'],['Gold',22,'#b8901f'],['Red',28,'#c8384c'],['Blue',37,'#2f66c8'],['Green',13,'#1f8a4c'],['Gold',14,'#b8901f'],['Red',17,'#c8384c'],['Blue',33,'#2f66c8'],['Green',19,'#1f8a4c']];
+const bag=([n,w,c]) => `<svg viewBox="0 0 70 80" aria-hidden="true"><path d="M26 18 20 6h30l-6 12c20 10 24 28 22 42-2 22-60 22-62 0-2-14 2-32 22-42z" fill="${c}" stroke="#fff" stroke-width="2"/><path d="M24 19h22" stroke="#fff" stroke-width="4"/><text x="35" y="47" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">${w} g</text><text x="35" y="63" text-anchor="middle" font-size="11" fill="#fff">${n}</text></svg>`;
 
-const rooms = [
-{ name:'The Van',
-  msg:"Before you go in, you need tonight's staff password. I've scrambled it in case anyone is listening. My cipher dial is always set to the number of sides on a triangle.",
-  body:'<p class="card mono">WKH SDVVZRUG LV QLJKWRZO</p>', ask:'Staff password', a:1197976947,
-  hints:['RWFjaCBsZXR0ZXIgaGFzIGJlZW4gbW92ZWQgYWxvbmcgdGhlIGFscGhhYmV0Lg==','TW92ZSBldmVyeSBsZXR0ZXIgYmFjayAzIHBsYWNlcy4gRCBiZWNvbWVzIEEu','VGhlIHBhc3N3b3JkIGlzIE5JR0hUT1dMLg=='] },
-{ name:'The Lobby',
-  msg:"Each guard patrols for one hour, at 9, 10, 11 and 12. Work out who goes when, then enter their initials in order.",
-  body:'<div class="card"><p>Guards: <b>Ash, Bo, Cal, Dee</b></p><ul><li>Bo patrols straight after Cal.</li><li>Ash is neither first nor last.</li><li>Dee patrols earlier than Ash.</li></ul></div>', ask:'Four initials, 9 o’clock first', a:8555043,
-  hints:['Q2FsIGFuZCBCbyBhcmUgYSBwYWlyLiBXaGVyZSBjYW4gdGhlIHBhaXIgZml0Pw==','Q2FsIGFuZCBCbyB0YWtlIHRoZSBsYXN0IHR3byBzbG90cy4=','VGhlIG9yZGVyIGlzIERBQ0Iu'] },
-{ name:'The Laser Corridor',
-  msg:"Turn every laser off. Careful: each switch also flips the ones directly above, below and beside it.",
-  lasers:true,
-  hints:['UHJlc3NpbmcgYSBzd2l0Y2ggdHdpY2UgZG9lcyBub3RoaW5nLCBzbyBlYWNoIG9uZSBuZWVkcyBwcmVzc2luZyBvbmNlIGF0IG1vc3QuIE9yZGVyIGRvZXMgbm90IG1hdHRlci4=','UHJlc3MgUmVzZXQsIHRoZW4gc3RhcnQgd2l0aCB0aGUgY2VudHJlIHN3aXRjaCBhbmQgdGhlIHRvcCBsZWZ0IGNvcm5lci4=','UHJlc3MgUmVzZXQsIHRoZW4gcHJlc3M6IHRvcCBsZWZ0LCB0b3AgcmlnaHQsIGNlbnRyZSwgYm90dG9tIG1pZGRsZS4='] },
-{ name:'The Gallery',
-  msg:"Remember to ignore the daytime pictures. The night knows the way, from the oldest to the newest.",
-  gallery:true, ask:'Door word', a:281847403,
-  hints:['T25seSBzb21lIHBhaW50aW5ncyBtYXR0ZXIuIExvb2sgYXQgdGhlIHN5bWJvbHMu','VGFrZSB0aGUgcGFpbnRpbmdzIHdpdGggYSBtb29uIGFuZCBzb3J0IHRoZW0gYnkgeWVhci4=','UmVhZCB0aGUgZmlyc3QgbGV0dGVyIG9mIGVhY2ggbW9vbiBwYWludGluZywgb2xkZXN0IGZpcnN0OiBWQVVMVC4='] },
-{ name:'The Security Office',
-  msg:"All cameras are still live, so reboot them with the override word. The panel shows one letter per row. Lit lamps add up, and A is 1, B is 2, and so on.",
-  body:'<div class="card mono">16 8 4 2 1<hr>🟢 ⚫ ⚫ 🟢 ⚫<br>⚫ ⚫ ⚫ ⚫ 🟢<br>🟢 ⚫ 🟢 🟢 ⚫<br>⚫ ⚫ 🟢 ⚫ 🟢<br>⚫ 🟢 🟢 🟢 ⚫</div>', ask:'Override word', a:278154057,
-  hints:['VGhlIG51bWJlcnMgb24gdG9wIGFyZSB3aGF0IGVhY2ggbGFtcCBpbiB0aGF0IGNvbHVtbiBpcyB3b3J0aC4=','Um93IG9uZSBpcyAxNiArIDIgPSAxOC4gV2hpY2ggaXMgdGhlIDE4dGggbGV0dGVyPw==','VGhlIHdvcmQgaXMgUkFWRU4u'] },
-{ name:'The Vault',
-  msg:"You will find the Midnight Star on a pressure plate. It weighs 47 grams. Swap it for exactly three bags of the same total weight, or the alarm sounds.",
-  weights:true,
-  hints:['WW91IG5lZWQgdGhyZWUgYmFncywgbm8gbW9yZSBhbmQgbm8gZmV3ZXIu','VGhlIDExIGcgYmFnIGlzIG9uZSBvZiB0aGVtLg==','Q2hvb3NlIDExIGcsIDE3IGcgYW5kIDE5IGcu'] },
-{ name:'Locked In',
-  msg:null,
-  body:'<div class="card"><p>The vault door slams. Your radio crackles: <i>“Thanks for the jewel. Marlowe out.”</i></p><p>Your inside man has double-crossed you. His override code is what he has been telling you he would do all along. Check how each of his six messages <b>begins</b>.</p></div>', ask:'Override code', a:3873388736,
-  hints:['T3BlbiB0aGUgbWVzc2FnZSBsb2cgYmVsb3cu','VGFrZSB0aGUgZmlyc3QgbGV0dGVyIG9mIGVhY2ggb2YgdGhlIHNpeCBtZXNzYWdlcywgaW4gb3JkZXIu','VGhlIGNvZGUgaXMgQkVUUkFZLg=='] }
-];
-const paintings = [['Lantern Street',1849,'🌙'],['Orchard Morning',1688,'☀️'],['Vesper Harbour',1702,'🌙'],['Tide at Dusk',1903,'🌙'],['Noon Market',1760,'☀️'],['Autumn Fields',1755,'🌙'],['Portrait of a Duke',1820,'👑'],['Under the Willows',1801,'🌙'],['Golden Meadow',1877,'☀️']];
-
-const app = document.getElementById('app');
-let lights, picked;
-const resetLights = () => { lights = Array(9).fill(false); [0,2,4,7].forEach(flip); };
-function flip(i){ const r=Math.floor(i/3), c=i%3;
-  [[r,c],[r-1,c],[r+1,c],[r,c-1],[r,c+1]].forEach(([y,x])=>{ if(y>=0&&y<3&&x>=0&&x<3) lights[y*3+x]=!lights[y*3+x]; }); }
-const fail = t => document.getElementById('feedback').textContent = t;
-function next(){ s.room++; if(s.room>=rooms.length){ s.done=true; s.took=LIMIT-(s.end-Date.now()); } save(); render(); scrollTo(0,0); }
-
-function render(){
-  document.getElementById('where').textContent = s.done?'Escaped':s.room<0?'Briefing':`Room ${s.room+1} of ${rooms.length}`;
-  if(s.done){ const m=Math.floor(s.took/60000), sec=Math.floor(s.took/1000)%60;
-    app.innerHTML=`<h1>You got away with it!</h1><p>The door swings open. Marlowe is waiting outside, holding an empty box. The Midnight Star is still in your pocket.</p><p class="card">Your time, including hint penalties: <b>${m} min ${sec} sec</b>${s.took>LIMIT?'. Over the hour, but out!':''}</p><button onclick="restart()">Play again</button><p><a href="index.html">← All escape rooms</a></p>`; return; }
-  if(s.room<0){ app.innerHTML=`<h1>The Midnight Star Heist</h1><p>Tonight your team steals the world's most famous jewel. Your inside man, Marlowe, will guide you by radio.</p><p class="card">You have <b>60 minutes</b>. Each room has 3 hints, and each hint costs 1 minute. The last hint gives the answer. Share one screen and work as a team.</p><p class="card warn">⏱️ <b>Once the clock starts, it cannot be paused.</b> It keeps running if you go back to All games, or close the page and return later. Make sure your team is ready before you start.</p><button id="go">Start the clock</button>`;
-    document.getElementById('go').onclick=()=>{ s.end=Date.now()+LIMIT; next(); }; return; }
-  const r=rooms[s.room], used=s.hints[s.room]||0;
-  let h=`<h2>${r.name}</h2>`;
-  if(r.msg) h+=`<p class="card msg">📻 <b>Marlowe:</b> ${r.msg}</p>`;
-  h+=r.body||'';
-  if(r.gallery) h+='<div class="grid">'+paintings.map(p=>`<div class="card" style="margin:0;text-align:center"><div style="font-size:30px">${p[2]}</div>${p[0]}<br><small>${p[1]}</small></div>`).join('')+'</div>';
-  if(r.lasers) h+='<div class="grid">'+lights.map((on,i)=>`<button class="${on?'on':'alt'}" data-l="${i}">${on?'LASER ON':'off'}</button>`).join('')+'</div><p><button class="alt" id="reset">Reset</button></p>';
-  if(r.weights) h+='<div class="grid">'+[3,8,11,17,19,23].map(w=>`<button class="${picked.has(w)?'picked':'alt'}" data-w="${w}">${w} g</button>`).join('')+'</div><p><button id="swap">Make the swap</button></p>';
-  if(r.ask) h+=`<form id="f"><label>${r.ask}<input id="in" autocomplete="off"></label><button>Enter</button></form>`;
-  h+='<p id="feedback" role="status"></p>';
-  h+=r.hints.slice(0,used).map((t,i)=>`<p class="card">💡 Hint ${i+1}: ${dec(t)}</p>`).join('');
-  if(used<3) h+=`<p><button class="alt" id="hint">Get hint ${used+1} (−1 minute)</button></p>`;
-  h+='<details><summary>Radio message log</summary>'+rooms.slice(0,s.room+1).filter(x=>x.msg).map(x=>`<p class="card msg">${x.msg}</p>`).join('')+'</details>';
-  app.innerHTML=h;
-  const f=document.getElementById('f');
-  if(f) f.onsubmit=e=>{ e.preventDefault(); hash(norm(document.getElementById('in').value))===r.a ? next() : fail('Access denied. Try again.'); };
-  app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{ flip(+b.dataset.l); lights.some(x=>x)?render():next(); });
-  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{ const w=+b.dataset.w; picked.has(w)?picked.delete(w):picked.add(w); render(); });
-  const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
-  on('reset',()=>{ resetLights(); render(); });
-  on('swap',()=>{ const sum=[...picked].reduce((a,b)=>a+b,0); picked.size===3&&sum===47 ? next() : fail(`Alarm warning! You chose ${picked.size} bag(s) weighing ${sum} g.`); });
-  on('hint',()=>{ s.hints[s.room]=used+1; s.end-=60000; save(); render(); });
-}
-function restart(){ try{localStorage.removeItem(KEY)}catch(e){} location.reload(); }
-function tick(){
-  if(s.done) return;
-  const left = s.end ? s.end-Date.now() : LIMIT, el=document.getElementById('time');
-  if(left<=0){ el.textContent="TIME'S UP"; if(!s.late){ s.late=true; save(); alert("Time's up! The guards are on their way. You can still finish the game."); } return; }
-  const t=Math.ceil(left/1000); el.textContent=`${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
-}
-resetLights(); picked=new Set(); render(); tick(); setInterval(tick,500);
-document.querySelector('header').ondblclick=()=>{ if(confirm('Restart the whole game?')) restart(); };
+Game.start({
+id:'heist', title:'The Midnight Star Heist', key:'midnight-star-v2', minutes:30, guide:'Marlowe',
+lateText:"Time's up! The guards are on their way. You can still finish the game.",
+cover: scene('A museum at night with a glowing jewel','<path d="M180 55 300 10l120 45z" fill="#28477a"/><path d="M190 58h220v12H190z" fill="#28477a"/>'+[0,1,2,3,4,5].map(i=>`<path d="M${200+i*39} 70h12v60h-12z" fill="#28477a"/>`).join('')+'<path d="M170 130h260v12H170z" fill="#28477a"/><circle cx="80" cy="40" r="20" fill="#f1f5fc"/><circle cx="90" cy="34" r="18" fill="#0d2348"/>'+gem(505,75,1.1)),
+intro:"Tonight your team steals the world's most famous jewel. Your inside man, Marlowe, will guide you by radio.",
+winTitle:'You got away with it!',
+winArt: scene('The Midnight Star, safe with your team', gem(300,85,2)),
+winText:'The door swings open. Marlowe is waiting outside, holding an empty box. The Midnight Star is still in your pocket.',
+rooms:[
+{name:'The Van',
+ art: scene('Your getaway van outside the museum','<path d="M0 130h600v40H0z" fill="#1b2436"/><path d="M190 55h150l55 30v48H190z" fill="#10264a" stroke="#9dc2ff" stroke-width="3"/><path d="M345 65l38 22h-38z" fill="#ffd55c" opacity=".7"/><circle cx="230" cy="135" r="18" fill="#000" stroke="#aaa" stroke-width="4"/><circle cx="355" cy="135" r="18" fill="#000" stroke="#aaa" stroke-width="4"/><path d="M265 55V30" stroke="#aaa" stroke-width="3"/><circle cx="265" cy="27" r="6" fill="#ff5c6c" class="blink"/>'),
+ msg:"Before you go in, you need tonight's staff password. I've scrambled it in case anyone is listening. My cipher dial is always set to the number of sides on a triangle.",
+ body:'<p class="card mono center">WKH SDVVZRUG LV QLJKWRZO</p>', ask:'Staff password', a:1197976947,
+ hints:['RWFjaCBsZXR0ZXIgaGFzIGJlZW4gbW92ZWQgYWxvbmcgdGhlIGFscGhhYmV0Lg==','TW92ZSBldmVyeSBsZXR0ZXIgYmFjayAzIHBsYWNlcy4gRCBiZWNvbWVzIEEu','VGhlIHBhc3N3b3JkIGlzIE5JR0hUT1dMLg==']},
+{name:'The Lobby',
+ art: scene('Four guards on patrol',guard(150,'#28477a')+guard(250,'#2f66c8')+guard(350,'#1f7a3f')+guard(450,'#7b4fc0')),
+ msg:"Each guard patrols for one hour, at 9, 10, 11 and 12. Work out who goes when, then enter their initials in order.",
+ body:'<div class="card"><p>Guards: <b>Ash, Bo, Cal, Dee</b></p><ul><li>Bo patrols straight after Cal.</li><li>Ash is neither first nor last.</li><li>Dee patrols earlier than Ash.</li></ul></div>', ask:'Four initials, 9 o’clock first', a:8555043,
+ hints:['Q2FsIGFuZCBCbyBhcmUgYSBwYWlyLiBXaGVyZSBjYW4gdGhlIHBhaXIgZml0Pw==','Q2FsIGFuZCBCbyB0YWtlIHRoZSBsYXN0IHR3byBzbG90cy4=','VGhlIG9yZGVyIGlzIERBQ0Iu']},
+{name:'The Laser Corridor',
+ art: scene('Red laser beams across a corridor','<path d="M60 0v170M540 0v170" stroke="#5b6d8f" stroke-width="14"/>'+[35,70,105,140].map((y,i)=>`<path class="blink" style="animation-delay:${i*.3}s" d="M65 ${y}L535 ${y+(i%2?-22:22)}" stroke="#ff3b55" stroke-width="3"/>`).join('')),
+ msg:"Turn every laser off. Careful: each switch also flips the ones directly above, below and beside it.",
+ flip:{start:[0,2,4,7], bad:'LASER ON', good:'off', icon:on=>`<svg viewBox="0 0 40 40"><circle cx="8" cy="20" r="6" fill="#cfd8ea"/><circle cx="32" cy="20" r="6" fill="#cfd8ea"/>${on?'<path class="blink" d="M10 20h20" stroke="#fff" stroke-width="5"/>':''}</svg>`},
+ hints:['UHJlc3NpbmcgYSBzd2l0Y2ggdHdpY2UgZG9lcyBub3RoaW5nLCBzbyBlYWNoIG9uZSBuZWVkcyBwcmVzc2luZyBvbmNlIGF0IG1vc3QuIE9yZGVyIGRvZXMgbm90IG1hdHRlci4=','UHJlc3MgUmVzZXQsIHRoZW4gc3RhcnQgd2l0aCB0aGUgY2VudHJlIHN3aXRjaCBhbmQgdGhlIHRvcCBsZWZ0IGNvcm5lci4=','UHJlc3MgUmVzZXQsIHRoZW4gcHJlc3M6IHRvcCBsZWZ0LCB0b3AgcmlnaHQsIGNlbnRyZSwgYm90dG9tIG1pZGRsZS4=']},
+{name:'The Gallery',
+ msg:"Remember to ignore the daytime pictures. The night knows the way, from the oldest to the newest.",
+ body:`<div class="grid">${paintings.map(frame).join('')}</div>`, ask:'Door word', a:281847403,
+ hints:['T25seSBzb21lIHBhaW50aW5ncyBtYXR0ZXIuIExvb2sgYXQgdGhlIHN5bWJvbHMu','VGFrZSB0aGUgcGFpbnRpbmdzIHdpdGggYSBtb29uIGFuZCBzb3J0IHRoZW0gYnkgeWVhci4=','UmVhZCB0aGUgZmlyc3QgbGV0dGVyIG9mIGVhY2ggbW9vbiBwYWludGluZywgb2xkZXN0IGZpcnN0OiBWQVVMVC4=']},
+{name:'The Security Office',
+ art: scene('A wall of security screens',[0,1,2,3,4,5,6,7].map(i=>{const x=110+(i%4)*98,y=18+Math.floor(i/4)*70;return `<rect x="${x}" y="${y}" width="86" height="60" rx="4" fill="#0f3d2a" stroke="#9dc2ff" stroke-width="3"/><path d="M${x+8} ${y+45}l20-18 14 12 18-22 18 16" fill="none" stroke="#5ee08f"/><circle class="blink" style="animation-delay:${i*.2}s" cx="${x+74}" cy="${y+11}" r="4" fill="#ff5c6c"/>`}).join('')),
+ msg:"All cameras are still live, so reboot them with the override word. The panel shows one letter per row. Lit lamps add up, and A is 1, B is 2, and so on.",
+ body:`<div class="card lamps">${[16,8,4,2,1].map(n=>`<span>${n}</span>`).join('')}<hr>${lampRows.map(r=>[...r].map(x=>`<i class="${x==='1'?'lit':''}" role="img" aria-label="${x==='1'?'lit':'off'}"></i>`).join('')).join('')}</div>`,
+ ask:'Override word', a:278154057,
+ hints:['VGhlIG51bWJlcnMgb24gdG9wIGFyZSB3aGF0IGVhY2ggbGFtcCBpbiB0aGF0IGNvbHVtbiBpcyB3b3J0aC4=','Um93IG9uZSBpcyAxNiArIDIgPSAxOC4gV2hpY2ggaXMgdGhlIDE4dGggbGV0dGVyPw==','VGhlIHdvcmQgaXMgUkFWRU4u']},
+{name:'The Vault',
+ art: scene('The jewel on a pressure plate','<circle cx="130" cy="85" r="68" fill="#28477a" stroke="#9dc2ff" stroke-width="6"/><path d="M130 30v110M75 85h110M91 46l78 78M169 46l-78 78" stroke="#9dc2ff" stroke-width="5"/><circle cx="130" cy="85" r="14" fill="#d8c08a"/><path d="M320 125h160v14H320z" fill="#d8c08a"/><path d="M345 139h110v20H345z" fill="#5b6d8f"/>'+gem(400,95,1.1)),
+ msg:"You'll find the Midnight Star on a pressure plate set to 100 grams. Swap it for bags before you lift it, and read the vault rules carefully. One wrong bag and the alarm sounds.",
+ body:'<div class="card warn"><b>VAULT RULES</b><ul><li>Exactly <b>four</b> bags, weighing exactly <b>100 g</b> in total.</li><li>One bag of each colour.</li><li>The red bag must be heavier than the blue bag.</li><li>The gold bag must be the lightest of your four.</li></ul></div>',
+ mount(box, api){
+  const picked = api.ui.picked || (api.ui.picked=new Set());
+  box.innerHTML='<div class="row">'+bags.map((b,i)=>`<button type="button" class="tile ${picked.has(i)?'picked':''}" data-i="${i}" aria-pressed="${picked.has(i)}" aria-label="${b[0]} bag, ${b[1]} grams">${bag(b)}</button>`).join('')+'</div><p class="center" id="count" aria-live="polite"></p><p class="center"><button type="button" id="swap">Make the swap</button></p>';
+  const count=()=>box.querySelector('#count').textContent=`Bags chosen: ${picked.size}`;
+  count();
+  box.querySelectorAll('[data-i]').forEach(t=>t.onclick=()=>{ const i=+t.dataset.i; picked.has(i)?picked.delete(i):picked.add(i); t.classList.toggle('picked'); t.setAttribute('aria-pressed',picked.has(i)); api.sfx.click(); count(); });
+  box.querySelector('#swap').onclick=()=>{ if(picked.size!==4) return api.note('Choose exactly four bags first.');
+   const c={}; let sum=0; picked.forEach(i=>{ c[bags[i][0]]=bags[i][1]; sum+=bags[i][1]; });
+   const ok = sum===100 && Object.keys(c).length===4 && c.Red>c.Blue && c.Gold===Math.min(...Object.values(c));
+   ok ? api.solve() : api.wrong('Alarm warning! That swap breaks a vault rule.'); };
+ },
+ hints:['U3RhcnQgd2l0aCB0aGUgZ29sZCBiYWc6IGV2ZXJ5dGhpbmcgZWxzZSBtdXN0IGJlIGhlYXZpZXIgdGhhbiBpdC4=','VXNlIHRoZSAxNCBnIGdvbGQgYmFnIGFuZCB0aGUgMTkgZyBncmVlbiBiYWcu','Q2hvb3NlIFJlZCAzNCwgQmx1ZSAzMywgR3JlZW4gMTkgYW5kIEdvbGQgMTQu']},
+{name:'Locked In',
+ art: scene('The vault door has slammed shut','<circle cx="300" cy="85" r="75" fill="#1b2436" stroke="#ff5c6c" stroke-width="8"/><g stroke="#9dc2ff" stroke-width="8"><path d="M300 45v80M260 85h80"/></g><circle cx="300" cy="85" r="18" fill="#d8c08a"/><circle class="blink" cx="150" cy="40" r="14" fill="#ff3b55"/><circle class="blink" cx="450" cy="40" r="14" fill="#ff3b55"/>','#2a0d18'),
+ body:'<div class="card"><p>The vault door slams. Your radio crackles: <i>“Thanks for the jewel. I told you what I was going to do, right from the start. Marlowe out.”</i></p></div><p class="card mono center">W S G S T J</p><div class="card"><b>Scrawled inside the door:</b><p>“Marlowe\'s lock has pushed each letter of the real code <b>forward</b>, using a six-letter secret word. The first letter of the word gives the first push, and so on. A pushes 1 place, B pushes 2, C pushes 3…”</p></div>'+
+  `<div class="strip" aria-label="Alphabet with numbers">${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((c,i)=>`<div>${c}<small>${i+1}</small></div>`).join('')}</div>`,
+ ask:'Override code', a:130462668,
+ nudge:{[3873388736]:"That looks like his secret word, not the code. Use it to undo the pushes. (No time lost.)"},
+ hints:['VGhlIHNlY3JldCB3b3JkIGlzIGhpZGRlbiBpbiBNYXJsb3dlJ3MgcmFkaW8gbWVzc2FnZXMuIE9wZW4gdGhlIG1lc3NhZ2UgbG9nIGFuZCBsb29rIGNsb3NlbHku','VGhlIGZpcnN0IGxldHRlcnMgb2YgaGlzIG1lc3NhZ2VzIHNwZWxsIEJFVFJBWS4gQiBpcyAyLCBzbyBtb3ZlIFcgYmFjayAyIHBsYWNlcyB0byBnZXQgVS4gRG8gdGhlIHNhbWUgZm9yIHRoZSByZXN0Lg==','VGhlIGNvZGUgaXMgVU5NQVNLLg==']}
+]});
 </script><div id="gate">
 <form id="gf"><h1>The Midnight Star Heist</h1>
 <label>Team password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>
