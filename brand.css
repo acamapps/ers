@@ -150,10 +150,26 @@ table.board,table.data{width:100%;border-collapse:collapse;background:var(--surf
 .frost{font-size:18px;letter-spacing:0;word-spacing:2px}
 
 /* DNA ladder */
-.dna{display:flex;justify-content:center;gap:4px}
-.dna>svg,.slot svg{width:56px;height:auto}
-.slot{background:none;border:0;padding:0}
-.codon{text-align:center}
+.step{margin:12px 0 4px}
+.base{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:5px;font:700 14px monospace;color:#fff;border:0;padding:0}
+.bA{background:#c8384c}.bT{background:#2f66c8}.bC{background:#1f8a4c}.bG{background:#9a7410}
+.base.gap{border:1px dashed var(--sky);color:var(--sky)}
+.pairs{display:flex;justify-content:center;align-items:center;gap:4px;margin:4px 0 10px}
+.pairs span{width:20px}
+.ladder{display:grid;grid-template-columns:repeat(4,auto);justify-content:center;gap:10px}
+@media (max-width:520px){.ladder{grid-template-columns:repeat(2,auto)}}
+.three{display:flex;gap:2px;border-top:4px solid var(--sky);border-bottom:4px solid var(--champagne);border-radius:4px;padding:2px}
+.rung{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:2px solid transparent;border-radius:6px;padding:3px 1px;width:30px}
+.rung:disabled{opacity:1}
+.rung.now{border-color:#fff;background:#ffffff1f}
+.picks{display:flex;justify-content:center;gap:10px}
+.picks .base{width:44px;height:44px;font-size:20px}
+.codes{display:flex;justify-content:center;gap:8px;margin:8px 0;font:700 16px monospace}
+.codes span{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px;text-align:center}
+.codes b{display:block;color:var(--champagne);font-size:20px}
+.chartlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:4px;font:13px monospace;margin:8px 0}
+.chartlist span{border:1px solid var(--line);border-radius:6px;padding:2px 6px;text-align:center}
+
 /* Submarine */
 select{font:inherit;padding:6px 10px;border-radius:8px;background:var(--navy-deep);color:var(--ivory);border:1px solid var(--line)}
 .casefile summary{font-weight:700;cursor:pointer}
