@@ -1,6 +1,6 @@
 /* Draws the certificate on a canvas and wraps it in a one-page A4 PDF. No libraries needed. */
 const Certificate = (() => {
-  async function draw({team, mission, time, date}){
+  async function draw({team, mission, time, hints, date}){
     try { await Promise.all([document.fonts.load('700 80px "Cormorant Garamond"'), document.fonts.load('400 40px Inter')]); } catch(e){}
     const c=document.createElement('canvas'); c.width=1754; c.height=1240;
     const x=c.getContext('2d'), mid=877;
@@ -21,7 +21,7 @@ const Certificate = (() => {
     x.fillStyle='#d8c08a'; x.fillRect(mid-200,665,400,3);
     line('completed the mission',750,38,'#9dc2ff');
     line(mission,850,72,'#f1f5fc',true);
-    line(`Time: ${time}`,950,48,'#f1f5fc');
+    line(`Time: ${time}  ·  Hints used: ${hints}`,950,48,'#f1f5fc');
     line(date,1060,34,'#9dc2ff');
     line('Escape Rooms · acamapps',1115,28,'#9dc2ff');
     return c;

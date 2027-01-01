@@ -22,7 +22,7 @@ const bag=([n,w,c]) => `<svg viewBox="0 0 70 80" aria-hidden="true"><path d="M26
 
 Game.start({
 id:'heist', title:'The Midnight Star Heist', key:'midnight-star-v2', minutes:30, guide:'Marlowe',
-lateText:"Time's up! The guards are on their way. You can still finish the game.",
+lateText:"Time's up! The guards are on their way. You can still finish, but without a certificate or hall of fame place.",
 cover: scene('A museum at night with a glowing jewel','<path d="M180 55 300 10l120 45z" fill="#28477a"/><path d="M190 58h220v12H190z" fill="#28477a"/>'+[0,1,2,3,4,5].map(i=>`<path d="M${200+i*39} 70h12v60h-12z" fill="#28477a"/>`).join('')+'<path d="M170 130h260v12H170z" fill="#28477a"/><circle cx="80" cy="40" r="20" fill="#f1f5fc"/><circle cx="90" cy="34" r="18" fill="#0d2348"/>'+gem(505,75,1.1)),
 intro:"Tonight your team steals the world's most famous jewel. Your inside man, Marlowe, will guide you by radio.",
 winTitle:'You got away with it!',
@@ -69,7 +69,7 @@ rooms:[
    const ok = sum===100 && Object.keys(c).length===4 && c.Red>c.Blue && c.Gold===Math.min(...Object.values(c));
    ok ? api.solve() : api.wrong('Alarm warning! That swap breaks a vault rule.'); };
  },
- hints:['U3RhcnQgd2l0aCB0aGUgZ29sZCBiYWc6IGV2ZXJ5dGhpbmcgZWxzZSBtdXN0IGJlIGhlYXZpZXIgdGhhbiBpdC4=','VXNlIHRoZSAxNCBnIGdvbGQgYmFnIGFuZCB0aGUgMTkgZyBncmVlbiBiYWcu','Q2hvb3NlIFJlZCAzNCwgQmx1ZSAzMywgR3JlZW4gMTkgYW5kIEdvbGQgMTQu']},
+ hints:['U3RhcnQgd2l0aCB0aGUgbGlnaHRlc3QgZ29sZCBiYWc6IGV2ZXJ5dGhpbmcgZWxzZSBtdXN0IGJlIGhlYXZpZXIgdGhhbiBpdC4=','VXNlIHRoZSAxNCBnIGdvbGQgYmFnIGFuZCB0aGUgMTkgZyBncmVlbiBiYWcu','Q2hvb3NlIFJlZCAzNCwgQmx1ZSAzMywgR3JlZW4gMTkgYW5kIEdvbGQgMTQu']},
 {name:'Locked In',
  art: scene('The vault door has slammed shut','<circle cx="300" cy="85" r="75" fill="#1b2436" stroke="#ff5c6c" stroke-width="8"/><g stroke="#9dc2ff" stroke-width="8"><path d="M300 45v80M260 85h80"/></g><circle cx="300" cy="85" r="18" fill="#d8c08a"/><circle class="blink" cx="150" cy="40" r="14" fill="#ff3b55"/><circle class="blink" cx="450" cy="40" r="14" fill="#ff3b55"/>','#2a0d18'),
  body:'<div class="card"><p>The vault door slams. Your radio crackles: <i>“Thanks for the jewel. I told you what I was going to do, right from the start. Marlowe out.”</i></p></div><p class="card mono center">W S G S T J</p><div class="card"><b>Scrawled inside the door:</b><p>“Marlowe\'s lock has pushed each letter of the real code <b>forward</b>, using a six-letter secret word. The first letter of the word gives the first push, and so on. A pushes 1 place, B pushes 2, C pushes 3…”</p></div>'+
@@ -80,7 +80,7 @@ rooms:[
 ]});
 </script><div id="gate">
 <form id="gf"><h1>The Midnight Star Heist</h1>
-<label>Mission password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>
+<label>Team password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>
 <p id="ge" role="status"></p><p><a href="index.html">← All escape rooms</a></p></form></div>
 <script>
 // Only a SHA-256 fingerprint of the password is stored.

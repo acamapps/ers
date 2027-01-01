@@ -25,9 +25,21 @@ function cell(z){ let row,col;
 const vials={Red:'#e0455a',Blue:'#3f7fe0',Green:'#3fae55',Yellow:'#e8c53a',Purple:'#9a5fd0'};
 const vial=c=>`<svg viewBox="0 0 40 90" aria-hidden="true"><path d="M10 6h20M12 6v66a8 8 0 0 0 16 0V6" fill="#9dc2ff22" stroke="#cfe0ff" stroke-width="3"/><path d="M14 34h12v38a6 6 0 0 1-12 0z" fill="${vials[c]}"/></svg>`;
 
+const COL={A:'#e0455a',T:'#3f7fe0',C:'#3fae55',G:'#d89b1f'};
+// A and T share a pointed join, C and G a rounded one
+const SHAPE={A:'M4 0H40V34L22 48L4 34Z',T:'M4 90V34L22 48L40 34V90Z',C:'M4 0H40V34H32C32 50 12 50 12 34H4Z',G:'M4 90V34H12C12 50 32 50 32 34H40V90Z'};
+const FLIP={T:'M4 0V56L22 42L40 56V0Z',G:'M4 0V56H12C12 40 32 40 32 56H40V0Z'};
+function rung(top,bottom){
+ const up = t => t==='A'||t==='C';
+ const piece=(t,isTop)=>{ const d = isTop ? (up(t)?SHAPE[t]:FLIP[t]) : (up(t)?{A:'M4 90V48L22 34L40 48V90Z',C:'M4 90V48H12C12 32 32 32 32 48H40V90Z'}[t]:SHAPE[t]);
+  return `<path d="${d}" fill="${COL[t]}" stroke="#fff"/><text x="22" y="${isTop?20:78}" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">${t}</text>`; };
+ const fits = bottom && {A:'T',T:'A',C:'G',G:'C'}[top]===bottom;
+ return `<svg viewBox="0 -10 44 112" aria-hidden="true"><rect y="-10" width="44" height="9" fill="#9dc2ff"/>${piece(top,true)}<g transform="translate(0 ${fits?0:12})">${bottom?piece(bottom,false):'<rect x="6" y="56" width="32" height="34" rx="6" fill="none" stroke="#9dc2ff" stroke-dasharray="4 3"/><text x="22" y="80" text-anchor="middle" font-size="20" fill="#9dc2ff">?</text>'}<rect y="${fits?90:81}" width="44" height="9" fill="#d8c08a"/></g></svg>`;
+}
+
 Game.start({
 id:'outbreak', title:'Outbreak', key:'outbreak-v2', minutes:30, guide:'Dr Vale',
-lateText:"Time's up! The lab is sealing itself. You can still finish the game.",
+lateText:"Time's up! The lab is sealing itself. You can still finish, but without a certificate or hall of fame place.",
 cover: scene('A virus loose in a dark laboratory','<path d="M0 125h600v8H0z" fill="#5b6d8f"/>'+flask(130,60,'#7be36f')+flask(200,60,'#ff8b98')+flask(470,60,'#9a5fd0')+virus(330,70,28),'#0c2a2a'),
 intro:'A virus has escaped inside an abandoned lab. Find the antidote before lockdown becomes permanent. Dr Vale will guide you by radio.',
 winTitle:'Antidote ready!',
@@ -46,7 +58,7 @@ rooms:[
    const [n,letters,broken]=keys.find(k=>k[0]===btn.dataset.k); api.sfx.key(n);
    count = (n===last && Date.now()-at<1500) ? count+1 : 1; last=n; at=Date.now();
    const ch = broken ? '▒' : letters ? letters[(count-1)%letters.length] : '–';
-   screen.innerHTML=`Key ${n} × ${count}<big>${ch}</big>${broken?'Display fault':''}`;
+   screen.innerHTML=`${n.repeat(count)}<big>${ch}</big>${broken?'Display fault':''}`;
   });
  },
  ask:'Door word', a:269028535,
@@ -75,8 +87,19 @@ rooms:[
  hints:['Rmlyc3QgZmluZCB0aGUgZ2FzIHdlIG5lZWQgdG8gYnJlYXRoZSBpbiB0aGUgdGFibGUuIEl0cyBhdG9taWMgbnVtYmVyIGlzIHRoZSBsdWNreSBudW1iZXIu','VGhlIGx1Y2t5IG51bWJlciBpcyA4LiBUYWtlIDggZnJvbSBldmVyeSBudW1iZXIsIHRoZW4gbG9vayB1cCBlYWNoIHN5bWJvbC4=','VGhlIHBhc3N3b3JkIGlzIFNQT1JFUy4=']},
 {name:'DNA Lab',
  art: helix(),
- msg:'To unlock the analyser, build the partner of this strand. A always pairs with T, and C always pairs with G. Then read your new strand three letters at a time and decode it with the lab chart. It spells a word.',
- body:'<div class="card mono center">G T A C T T C G A G A C</div><table class="data center"><tr><th>Code</th><th>Letter</th><th>Code</th><th>Letter</th></tr>'+[['AAG','K','CTG','L'],['ATG','M','CTT','L'],['CAA','Q','GAA','E'],['CAT','H','GAC','D'],['CCA','P','GCT','A'],['CGA','R','GGT','G'],['GAT','N','GTA','V']].map(r=>'<tr>'+r.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')+'</table>',
+ msg:'DNA is a twisted ladder. Each rung is two pieces, called bases, that fit together: A with T, and C with G. Build the missing side of the ladder, then read YOUR side three letters at a time and decode it with the lab chart. It spells a word.',
+ body:`<div class="card"><b>Worked example</b><div class="dna">${rung('A','T')}${rung('T','A')}${rung('C','G')}${rung('G','C')}</div><p><small>The shapes lock together when the pair is right. In the chart, three letters make one code: <b>AAG</b> means <b>K</b>.</small></p></div>`,
+ mount(box, api){
+  const strand=[...'GTACTTCGAGAC'], pair={A:'T',T:'A',C:'G',G:'C'}, mine=api.state.dna||(api.state.dna=Array(12).fill(''));
+  const rungs=document.createElement('div'); box.append(rungs);
+  const draw=()=>{
+   rungs.innerHTML='<p class="center">Tap an empty space to try a base. Tap again to change it.</p>'+[0,3,6,9].map((g,k)=>`<div class="card codon"><small>Rungs ${g+1} to ${g+3}: code ${k+1}</small><div class="dna">${[0,1,2].map(j=>{const i=g+j;return `<button type="button" class="slot" data-i="${i}" aria-label="Rung ${i+1}: ${strand[i]} paired with ${mine[i]||'nothing'}">${rung(strand[i],mine[i])}</button>`}).join('')}</div><p class="center mono">${[0,1,2].map(j=>pair[strand[g+j]]===mine[g+j]?mine[g+j]:'_').join(' ')}</p></div>`).join('');
+   rungs.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{ const i=+b.dataset.i, order=['','A','T','C','G']; mine[i]=order[(order.indexOf(mine[i])+1)%5];
+    pair[strand[i]]===mine[i] ? api.tone(880,0,.12,'triangle') : api.sfx.click(); api.save(); draw(); });
+  };
+  draw();
+  box.insertAdjacentHTML('beforeend', '<table class="data center"><tr><th>Code</th><th>Letter</th><th>Code</th><th>Letter</th></tr>'+[['AAG','K','CTG','L'],['ATG','M','CTT','L'],['CAA','Q','GAA','E'],['CAT','H','GAC','D'],['CCA','P','GCT','A'],['CGA','R','GGT','G'],['GAT','N','GTA','V']].map(r=>'<tr>'+r.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')+'</table>');
+ },
  ask:'Decoded word', a:8677999,
  hints:['RG8gbm90IGRlY29kZSB0aGUgc3RyYW5kIHNob3duLiBTd2FwIGVhY2ggbGV0dGVyIGZvciBpdHMgcGFydG5lciBmaXJzdC4=','VGhlIHBhcnRuZXIgc3RyYW5kIHN0YXJ0cyBDQVQgR0FBLg==','VGhlIHBhcnRuZXIgc3RyYW5kIGlzIENBVCBHQUEgR0NUIENURywgd2hpY2ggc3BlbGxzIEhFQUwu']},
 {name:'The Antidote',
@@ -101,7 +124,7 @@ rooms:[
 ]});
 </script><div id="gate">
 <form id="gf"><h1>Outbreak</h1>
-<label>Mission password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>
+<label>Team password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>
 <p id="ge" role="status"></p><p><a href="index.html">← All escape rooms</a></p></form></div>
 <script>
 // Only a SHA-256 fingerprint of the password is stored.

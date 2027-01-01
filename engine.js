@@ -78,7 +78,7 @@ const Game = (() => {
     sfx.right();
     const o=document.createElement('div'); o.className='unlocked';
     o.innerHTML='<div><span>🔓</span><b>Unlocked!</b></div>'; document.body.append(o);
-    setTimeout(()=>{ o.remove(); moving=false; s.room++; ui={};
+    setTimeout(()=>{ o.remove(); moving=false; s.room++; ui={}; s.stage={};
       if(s.room>=G.rooms.length){ s.done=true; s.took=LIMIT-(s.end-Date.now()); sfx.win(); confetti(); }
       save(); render(); scrollTo(0,0); }, 1100);
   }
@@ -110,15 +110,18 @@ const Game = (() => {
     if(s.room<0){
       app.innerHTML=`<h1>${G.title}</h1>${G.cover}<p>${G.intro}</p>
       <p class="card">You have <b>${G.minutes} minutes</b>. Each room has 3 hints, and the last hint gives the answer. Share one screen and work as a team.</p>
+      <p class="card">📜 <b>Escape within ${G.minutes} minutes</b> to earn a certificate and a place in the hall of fame. If time runs out you can still finish, just for fun.</p>
       <p class="card penalty">➖ <b>Every hint costs 1 minute, and so does every wrong answer.</b> Think before you press Enter!</p>
       <p class="card warn">⏱️ <b>Once the clock starts, it cannot be paused.</b> It keeps running if you go back to All games, or close the page and return later. Make sure your team is ready before you start.</p>
+      ${G.players?'<p class="card"><label>How many players? <select id="np">'+[2,3,4,5,6].map(n=>`<option ${n===3?'selected':''}>${n}</option>`).join('')+'</select></label></p>':''}
       <button id="go">Start the clock</button> <a class="fame-link" href="halloffame.html#${G.id}">🏆 Hall of fame</a>`;
-      $('go').onclick=()=>{ sfx.right(); s.end=Date.now()+LIMIT; s.room=0; ui={}; save(); render(); tick(); };
+      $('go').onclick=()=>{ sfx.right(); s.end=Date.now()+LIMIT; s.room=0; if(G.players) s.players=+$('np').value; ui={}; save(); render(); tick(); };
       return;
     }
     const r=G.rooms[s.room];
     const msg = x => `<p class="card msg">📻 <b>${G.guide}:</b> ${x}</p>`;
-    app.innerHTML=`<h2>${r.name}</h2>${r.art||''}${r.msg?msg(r.msg):''}${r.body||''}<div id="puzzle"></div>`+
+    const found=G.rooms.slice(0,s.room).filter(x=>x.evidence).map(x=>`<li>${x.evidence}</li>`).join('');
+    app.innerHTML=`<h2>${r.name}</h2>${found?`<details class="card casefile"><summary>🗂️ Case file: evidence so far</summary><ul>${found}</ul></details>`:''}${r.art||''}${r.msg?msg(r.msg):''}${r.body||''}<div id="puzzle"></div>`+
       (r.ask?`<form id="f"><label>${r.ask}<input id="in" autocomplete="off"></label><button>Enter</button></form>`:'')+
       `<p id="feedback" role="status"></p><div id="hints"></div><p><button type="button" class="alt" id="hint"></button></p>`+
       `<details><summary>Radio message log</summary>${G.rooms.slice(0,s.room+1).filter(x=>x.msg).map(x=>`<p class="card msg">${x.msg}</p>`).join('')}</details>`;
@@ -129,7 +132,7 @@ const Game = (() => {
     drawHints();
     $('hint').onclick=()=>{ s.hints[s.room]=(s.hints[s.room]||0)+1; penalty(); sfx.hint(); drawHints(); };
     if(r.flip) flipPuzzle($('puzzle'), r.flip);
-    if(r.mount) r.mount($('puzzle'), {ui, sfx, solve, wrong, note:feedback});
+    if(r.mount) r.mount($('puzzle'), {ui, sfx, solve, wrong, note:feedback, tone, save, state:s.stage||(s.stage={}), room:s.room, players:s.players||3});
     const f=$('f');
     if(f) f.onsubmit=e=>{ e.preventDefault(); if(moving) return;
       const v=norm($('in').value); if(!v) return feedback('Type an answer first.');
@@ -140,34 +143,40 @@ const Game = (() => {
 
   function finish(){
     const secs=Math.round(s.took/1000), m=Math.floor(secs/60), sec=secs%60;
+    const over=s.took>LIMIT;
     const timeText=`${m} min ${sec} sec`;
+    const hints=Object.values(s.hints).reduce((a,b)=>a+b,0);
     app.innerHTML=`<h1>${G.winTitle}</h1>${G.winArt}<p>${G.winText}</p>
-      <p class="card">Your time, including penalties: <b>${timeText}</b>${s.took>LIMIT?`. Over ${G.minutes} minutes, but out!`:''}</p>
+      <p class="card">Your time, including penalties: <b>${timeText}</b>${''}<br>Hints used: <b>${hints}</b></p>
+      ${over?`<p class="card warn">⏱️ You made it out, but after the ${G.minutes} minutes were up, so there's no certificate or hall of fame entry this time. Play again and beat the clock!</p>`:`
       <section class="card"><h2>📜 Certificate &amp; hall of fame</h2>
         <label>Team name<input id="team" class="asis" maxlength="30" autocomplete="off"></label>
         <p><small>Use a made-up team name, not anyone's full name.</small></p>
         <button id="cert" type="button">Download certificate (PDF)</button>
         <button id="send" type="button" class="alt">Add to hall of fame</button>
-        <p id="feedback" role="status"></p></section>
+        <p id="feedback" role="status"></p></section>`}
       <h2>🏆 Hall of fame</h2><div id="board"></div>
       <p><button class="alt" id="again">Play again</button></p><p><a href="index.html">← All escape rooms</a></p>`;
+    if(!over) claim(secs,timeText,hints);
+    Fame.show($('board'), G.id);
+    $('again').onclick=restart;
+  }
+  function claim(secs,timeText,hints){
     const team=$('team'); team.value=s.team||'';
     const name=()=>{ const n=team.value.trim().replace(/\s+/g,' ');
       if(!Fame.validName(n)){ feedback("Enter a team name: letters, numbers, spaces and & ! ? . ' - only."); team.focus(); return null; }
       s.team=n; save(); return n; };
     $('cert').onclick=async()=>{ const n=name(); if(!n) return;
       if(!s.date){ s.date=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}); save(); }
-      await Certificate.download({team:n, mission:G.title, time:timeText, date:s.date, file:`${G.id}-certificate.pdf`}); };
+      await Certificate.download({team:n, mission:G.title, time:timeText, hints, date:s.date, file:`${G.id}-certificate.pdf`}); };
     const send=$('send');
     const sent=()=>{ send.disabled=true; send.textContent='Sent for approval ✓'; };
     if(!Fame.ready()){ send.disabled=true; send.textContent='Hall of fame coming soon'; }
     else if(s.submitted) sent();
     send.onclick=async()=>{ const n=name(); if(!n) return;
       send.disabled=true; feedback('Sending…');
-      try { await Fame.submit(G.id, n, secs); s.submitted=true; save(); sent(); feedback('Nice one! Your team will appear once the name has been approved.'); }
+      try { await Fame.submit(G.id, n, secs, hints); s.submitted=true; save(); sent(); feedback('Nice one! Your team will appear once the name has been approved.'); }
       catch(e){ send.disabled=false; feedback('Could not send just now. Check your connection and try again.'); } };
-    Fame.show($('board'), G.id);
-    $('again').onclick=restart;
   }
   function restart(){ try{localStorage.removeItem(KEY)}catch(e){} location.reload(); }
 

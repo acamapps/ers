@@ -18,7 +18,7 @@ const pitch = '<path d="M0 125h600v45H0z" fill="#1f7a3f"/><path d="M0 140h600" s
 
 Game.start({
 id:'cup', title:'The Missing Cup', key:'missing-cup-v2', minutes:15, guide:'Coach',
-lateText:"Full time! You're into stoppage time. You can still finish the game.",
+lateText:"Full time! You're into stoppage time. You can still finish, but without a certificate or hall of fame place.",
 cover: scene('An empty trophy stand in a floodlit stadium', pitch+'<path d="M260 125h80l-12-30h-56z" fill="#d8c08a"/><text x="300" y="80" text-anchor="middle" font-size="54" fill="#9dc2ff" class="blink">?</text>'+ball(120,120,18)+ball(480,120,18)),
 intro:'<b>Mini mission · 15 minutes · great for younger players.</b> The cup has vanished just before the final. Your team has to find it before kick-off. Coach will guide you by radio.',
 winTitle:'Get in! You saved the final!',
@@ -73,7 +73,7 @@ rooms:[
 ]});
 </script><div id="gate">
 <form id="gf"><h1>The Missing Cup</h1>
-<label>Mission password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>
+<label>Team password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>
 <p id="ge" role="status"></p><p><a href="index.html">← All escape rooms</a></p></form></div>
 <script>
 // Only a SHA-256 fingerprint of the password is stored.

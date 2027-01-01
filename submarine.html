@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Submarine</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand.css"></head><body>
+<header><a class="back" href="index.html">← All games</a><span id="where">Briefing</span><span id="time">60:00</span></header>
+<main id="app"></main>
+<script src="config.js"></script>
+<script src="hall.js"></script>
+<script src="certificate.js"></script>
+<script src="engine.js"></script>
+<script>
+const {scene} = Game;
+const bubbles = [...Array(14)].map((_,i)=>`<circle class="float" style="animation-delay:${i*.25}s" cx="${30+i*41}" cy="${20+(i*53)%130}" r="${2+i%4}" fill="#9dc2ff" opacity=".4"/>`).join('');
+const boat = (x,y) => `<g transform="translate(${x} ${y})"><g class="float"><ellipse rx="95" ry="30" fill="#5b6d8f"/><path d="M-25-28v-22h42v22M0-50v-16h14" fill="#5b6d8f" stroke="#5b6d8f" stroke-width="6"/><circle cx="-45" r="8" fill="#ffd55c"/><circle cx="-10" r="8" fill="#ffd55c"/><circle cx="25" r="8" fill="#ffd55c" class="blink"/><path d="M95 0l25-22v44z" fill="#5b6d8f"/></g></g>`;
+const sea = (label, extra='') => scene(label, bubbles+extra, '#06304f', '#021525');
+
+/* ---------- teamwork: who does what ---------- */
+function crew(api){
+  const n=api.players, i=api.room, ctl=i%n+1, a=(i+1)%n+1, b=n>2?(i+2)%n+1:a;
+  return {ctl,a,b, line:`<p class="card roles">🎛️ At the controls: <b>Player ${ctl}</b> (no peeking at secret cards)<br>🤫 Secret cards: <b>Player ${a}</b>${b!==a?` and <b>Player ${b}</b>`:''}. Read yours aloud only in your own words.</p>`};
+}
+const secret = (player, title, html) => `<div class="secret"><button type="button" class="alt" aria-expanded="false">🤫 Player ${player}: ${title}</button><div class="card" hidden>${html}</div></div>`;
+// builds a room: fixed part (roles and secret cards) plus a play area that redraws itself
+function station(box, api, cards){
+  const c=crew(api);
+  box.innerHTML=c.line+cards(c)+'<div class="play"></div>';
+  box.querySelectorAll('.secret>button').forEach(btn=>btn.onclick=()=>{ const open=btn.nextElementSibling.hidden;
+    box.querySelectorAll('.secret>div').forEach(d=>d.hidden=true); box.querySelectorAll('.secret>button').forEach(x=>x.setAttribute('aria-expanded','false'));
+    btn.nextElementSibling.hidden=!open; btn.setAttribute('aria-expanded',open); });
+  return box.querySelector('.play');
+}
+const slots = (items, at) => `<div class="slots">${items.map((t,i)=>`<span class="${i===at?'now':''}">${t}</span>`).join('')}</div>`;
+
+const MORSE={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..'};
+const pretty = c => c.replace(/\./g,'•').replace(/-/g,'▬');
+
+function radio(box, api){
+  const st=api.state, word='HATCH', reply=['.-','..','.-.']; st.at=st.at||0; st.sent=st.sent||0;
+  const play=station(box, api, c=>secret(c.a,'Morse codebook',`<div class="grid">${Object.entries(MORSE).map(([l,m])=>`<div><b>${l}</b> ${pretty(m)}</div>`).join('')}</div>`)+
+    secret(c.b,'Standing orders',"<p>Once the message is decoded, Control expects a reply. Send, in Morse, the <b>three-letter</b> word for what we will run out of if we stay down here.</p>"));
+  let tapped='', busy=false;
+  function flash(code){
+    if(busy) return; busy=true; const lamp=play.querySelector('.lamp'); let t=0;
+    [...code].forEach(s=>{ const len=s==='.'?220:660; setTimeout(()=>{ if(!lamp.isConnected) return; lamp.classList.add('lit'); api.tone(650,0,len/1000,'sine',.15); },t); setTimeout(()=>lamp.classList.remove('lit'),t+len); t+=len+260; });
+    setTimeout(()=>busy=false,t);
+  }
+  function draw(){
+    if(st.at<word.length){
+      play.innerHTML=`<p class="center">Incoming message: letter ${st.at+1} of ${word.length}</p>${slots([...word].map((l,i)=>i<st.at?l:''),st.at)}<div class="lamp" role="img" aria-label="Signal lamp"></div><p class="center"><button type="button" id="rx">▶ Receive letter</button></p><div class="abc">${Object.keys(MORSE).map(l=>`<button type="button" class="alt" data-l="${l}">${l}</button>`).join('')}</div>`;
+      play.querySelector('#rx').onclick=()=>flash(MORSE[word[st.at]]);
+      play.querySelectorAll('[data-l]').forEach(k=>k.onclick=()=>{ if(k.dataset.l!==word[st.at]) return api.wrong('Static. That is not the letter.'); st.at++; busy=false; api.sfx.right(); api.save(); draw(); });
+    } else {
+      play.innerHTML=`<p class="card mono center">${word}</p><p class="center">Send your reply, one letter at a time.</p>${slots(reply.map((c,i)=>i<st.sent?pretty(c):''),st.sent)}<p class="center mono">${pretty(tapped)||'…'}</p><p class="center"><button type="button" class="big" data-s=".">•</button> <button type="button" class="big" data-s="-">▬</button> <button type="button" class="alt" id="clr">Clear</button> <button type="button" id="tx">Send letter</button></p>`;
+      play.querySelectorAll('[data-s]').forEach(k=>k.onclick=()=>{ if(tapped.length>4) return; tapped+=k.dataset.s; api.tone(650,0,k.dataset.s==='.'?.1:.35); draw(); });
+      play.querySelector('#clr').onclick=()=>{ tapped=''; draw(); };
+      play.querySelector('#tx').onclick=()=>{ if(!tapped) return; const ok=tapped===reply[st.sent]; tapped=''; if(!ok){ draw(); return api.wrong('Control cannot read that letter.'); }
+        st.sent++; api.save(); if(st.sent===reply.length) return api.solve(); api.sfx.right(); draw(); };
+    }
+  }
+  draw();
+}
+
+function sonar(box, api){
+  const st=api.state; st.at=st.at||0; const word='PUMP';
+  const contacts=[['HLH','T'],['LHH','P'],['LLL','O'],['HHL','U'],['HHH','E'],['LLH','M'],['HLL','S'],['LHL','P']];
+  const targets=['LHH','HHL','LLH','LHL'];
+  const where=[[150,45],[228,80],[255,160],[215,232],[140,258],[72,222],[45,140],[85,72]];
+  const play=station(box, api, c=>secret(c.a,'Rescue beacon signatures','<p>Our four beacons send these pings. Find them <b>in this order</b>:</p><ol><li>High, high, low</li><li>Low, high, high</li><li>High, low, low</li><li>Low, high, low</li></ol>')+
+    secret(c.b,'Damage report','<p>The sonar speaker is damaged. It plays every signal <b>backwards</b>: the last ping comes out first.</p>'));
+  let chosen=-1;
+  function draw(){
+    play.innerHTML=`${slots([...word].map((l,i)=>i<st.at?l:''),st.at)}<svg class="sonar" viewBox="0 0 300 300"><circle cx="150" cy="150" r="145" fill="#03261c" stroke="#5ee08f" stroke-width="3"/>${[100,55].map(r=>`<circle cx="150" cy="150" r="${r}" fill="none" stroke="#5ee08f55"/>`).join('')}<path class="beam" d="M150 150L150 8A142 142 0 0 1 250 50Z" fill="#5ee08f33"/>${where.map(([x,y],i)=>`<g role="button" tabindex="0" data-i="${i}" aria-label="Contact ${i+1}" class="${i===chosen?'chosen':''}"><circle cx="${x}" cy="${y}" r="20" fill="#5ee08f"/><text x="${x}" y="${y+6}" text-anchor="middle" font-size="18" font-weight="700" fill="#03261c">${i+1}</text></g>`).join('')}</svg>
+    <p class="center" id="trace" aria-live="polite">Tap a contact to listen.</p><p class="center"><button type="button" id="lock" ${chosen<0?'disabled':''}>Lock on to beacon ${st.at+1}</button></p>`;
+    const show=()=>{ const p=contacts[chosen][0]; play.querySelector('#trace').innerHTML=`Contact ${chosen+1}: `+[...p].map(x=>x==='H'?'▲ high':'▼ low').join(' · '); };
+    if(chosen>=0) show();
+    play.querySelectorAll('[data-i]').forEach(g=>{ const pick=()=>{ chosen=+g.dataset.i; [...contacts[chosen][0]].forEach((x,k)=>api.tone(x==='H'?1300:420,k*.45,.35,'sine',.15));
+        play.querySelectorAll('[data-i]').forEach(o=>o.classList.toggle('chosen',o===g)); play.querySelector('#lock').disabled=false; show(); };
+      g.onclick=pick; g.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pick(); } }; });
+    play.querySelector('#lock').onclick=()=>{ if(contacts[chosen][0]!==targets[st.at]) return api.wrong('That is not the beacon.'); st.at++; chosen=-1; api.save(); if(st.at===4) return api.solve(); api.sfx.right(); draw(); };
+  }
+  draw();
+}
+
+function dials(box, api){
+  const st=api.state; st.at=st.at||0; const want=[36,18,54];
+  const play=station(box, api, c=>secret(c.a,'Valve manual','<ul><li><b>Valve A</b> = depth ÷ 10</li><li><b>Valve B</b> = oxygen × 3, then take away Valve A</li><li><b>Valve C</b> = battery, plus half of Valve B</li></ul>')+
+    secret(c.b,'Instrument readings','<ul><li>Depth: <b>360</b> metres</li><li>Oxygen: <b>18</b></li><li>Temperature: <b>9</b></li><li>Battery: <b>45</b></li></ul>'));
+  let v=0;
+  function draw(){
+    const a=(v/100*240-120);
+    play.innerHTML=`${slots(['A','B','C'].map((n,i)=>i<st.at?want[i]:n),st.at)}<svg viewBox="0 0 200 170" style="display:block;width:240px;margin:auto" role="img" aria-label="Valve dial"><circle cx="100" cy="95" r="70" fill="#10264a" stroke="#d8c08a" stroke-width="6"/>${[0,25,50,75,100].map(n=>{const r=(n/100*240-120)*Math.PI/180;return `<text x="${100+Math.sin(r)*87}" y="${99-Math.cos(r)*87}" text-anchor="middle" font-size="11" fill="#fff">${n}</text>`}).join('')}<path id="needle" d="M100 95V38" stroke="#ff5c6c" stroke-width="5" transform="rotate(${a} 100 95)"/><circle cx="100" cy="95" r="8" fill="#d8c08a"/><text id="num" x="100" y="140" text-anchor="middle" font-size="24" font-weight="700" fill="#fff">${v}</text></svg>
+    <input type="range" min="0" max="100" value="${v}" aria-label="Turn valve ${'ABC'[st.at]}"><p class="center"><button type="button" class="alt" data-d="-1">−1</button> <button type="button" class="alt" data-d="1">+1</button> <button type="button" id="set">Lock valve ${'ABC'[st.at]}</button></p>`;
+    const turn=n=>{ v=Math.max(0,Math.min(100,n)); play.querySelector('#num').textContent=v; play.querySelector('#needle').setAttribute('transform',`rotate(${v/100*240-120} 100 95)`); play.querySelector('input').value=v; };
+    play.querySelector('input').oninput=e=>{ turn(+e.target.value); api.tone(200+v*6,0,.03,'square',.03); };
+    play.querySelectorAll('[data-d]').forEach(k=>k.onclick=()=>{ turn(v+ +k.dataset.d); api.sfx.click(); });
+    play.querySelector('#set').onclick=()=>{ if(v!==want[st.at]) return api.wrong('The pipe groans. Wrong pressure.'); st.at++; v=0; api.save(); if(st.at===3) return api.solve(); api.sfx.right(); draw(); };
+  }
+  draw();
+}
+
+function wiring(box, api){
+  const st=api.state; st.at=st.at||0;
+  const systems=['LIGHTS','AIR','PUMPS','ENGINES'], want=[['Yellow',4],['Blue',2],['Green',1],['Red',3]], hex={Red:'#e0455a',Blue:'#3f7fe0',Yellow:'#e8c53a',Green:'#3fae55'};
+  const play=station(box, api, c=>secret(c.a,'Cable notes','<ul><li>Air is fed by the blue cable.</li><li>Lights never use red or green.</li><li>Engines never use green.</li><li>Each system has its own colour.</li></ul>')+
+    secret(c.b,'Socket diagram','<ul><li>Pumps use socket 1.</li><li>Lights use the highest-numbered socket.</li><li>Engines use the socket one higher than Air.</li><li>Each system has its own socket.</li></ul>'));
+  let colour='';
+  function draw(){
+    const y=i=>25+i*45, names=Object.keys(hex);
+    play.innerHTML=`<p class="card center">Restore <b>${systems[st.at]}</b> (${st.at+1} of 4)</p><svg viewBox="0 0 300 190" style="display:block;width:100%" role="img" aria-label="${st.at} of 4 cables connected">${names.map((n,i)=>`<rect x="10" y="${y(i)-10}" width="45" height="20" fill="${hex[n]}"/>`).join('')}${[1,2,3,4].map((n,i)=>`<circle cx="270" cy="${y(i)}" r="15" fill="#1b2436" stroke="#d8c08a" stroke-width="3"/><text x="270" y="${y(i)+5}" text-anchor="middle" fill="#fff">${n}</text>`).join('')}${want.slice(0,st.at).map(([c,k],i)=>`<path d="M55 ${y(names.indexOf(c))}C150 ${y(names.indexOf(c))} 160 ${y(k-1)} 255 ${y(k-1)}" fill="none" stroke="${hex[c]}" stroke-width="7"/><text x="225" y="${y(k-1)-9}" font-size="11" fill="#fff" text-anchor="middle">${systems[i]}</text>`).join('')}</svg>
+    <p class="center">1. Pick a cable</p><p class="center">${names.map(n=>`<button type="button" class="${n===colour?'':'alt'}" data-c="${n}" aria-pressed="${n===colour}" ${want.slice(0,st.at).some(w=>w[0]===n)?'disabled':''} style="border-color:${hex[n]};border-width:3px">${n}</button>`).join(' ')}</p><p class="center">2. Plug it into a socket</p><p class="center">${[1,2,3,4].map(n=>`<button type="button" class="alt big" data-s="${n}" ${want.slice(0,st.at).some(w=>w[1]===n)?'disabled':''}>${n}</button>`).join(' ')}</p>`;
+    play.querySelectorAll('[data-c]').forEach(k=>k.onclick=()=>{ colour=k.dataset.c; api.sfx.click(); draw(); });
+    play.querySelectorAll('[data-s]').forEach(k=>k.onclick=()=>{ if(!colour) return api.note('Pick a cable first.'); if(colour!==want[st.at][0]||+k.dataset.s!==want[st.at][1]){ colour=''; draw(); return api.wrong('Sparks fly! Wrong connection.'); }
+      colour=''; st.at++; api.save(); if(st.at===4) return api.solve(); api.sfx.right(); draw(); });
+  }
+  draw();
+}
+
+function helm(box, api){
+  const st=api.state; st.leg=st.leg||0;
+  const ends=[[0,6],[0,3],[4,3],[4,1],[6,1]], rocks=['1,4','2,2','3,1','5,4','2,5','5,2','4,4','1,1','3,5'];
+  const moves={'▲':[-1,0],'▶':[0,-1],'▼':[1,0],'◀':[0,1]};   // the helm has been cross-wired
+  const play=station(box, api, c=>secret(c.a,"Captain's log",'<p>Safe route from our position, one leg at a time:</p><ol><li>North 3 squares</li><li>East 4 squares</li><li>North 2 squares</li><li>East 2 squares</li></ol><p>North is the top of the chart.</p>')+
+    secret(c.b,'Sabotage report','<p>Someone has cross-wired the helm:</p><ul><li>▲ sends us <b>West</b></li><li>▶ sends us <b>North</b></li><li>▼ sends us <b>East</b></li><li>◀ sends us <b>South</b></li></ul>'));
+  let pos=[...ends[st.leg]];
+  function draw(){
+    const [px,py]=pos; let g='';
+    for(let y=0;y<7;y++) for(let x=0;x<7;x++) g+=`<div>${x===px&&y===py?'🚤':rocks.includes(x+','+y)?'🪨':''}</div>`;
+    play.innerHTML=`<p class="center">Leg ${st.leg+1} of 4</p><div class="chart" role="img" aria-label="Chart. Submarine in column ${px+1}, row ${py+1}">${g}</div><div class="helm"><span></span><button type="button" class="big" data-m="▲">▲</button><span></span><button type="button" class="big" data-m="◀">◀</button><span></span><button type="button" class="big" data-m="▶">▶</button><span></span><button type="button" class="big" data-m="▼">▼</button><span></span></div><p class="center"><button type="button" id="ok">End of leg ${st.leg+1}</button> <button type="button" class="alt" id="back">Back to start of leg</button></p>`;
+    play.querySelectorAll('[data-m]').forEach(k=>k.onclick=()=>{ const [dx,dy]=moves[k.dataset.m], x=pos[0]+dx, y=pos[1]+dy; if(x<0||x>6||y<0||y>6) return api.note('The sea wall stops you.');
+      if(rocks.includes(x+','+y)){ pos=[...ends[st.leg]]; draw(); return api.wrong('CRUNCH! You hit a rock.'); } pos=[x,y]; api.tone(300,0,.15); draw(); });
+    play.querySelector('#back').onclick=()=>{ pos=[...ends[st.leg]]; draw(); };
+    play.querySelector('#ok').onclick=()=>{ const e=ends[st.leg+1]; if(pos[0]!==e[0]||pos[1]!==e[1]){ pos=[...ends[st.leg]]; draw(); return api.wrong('Off course! Back to the start of the leg.'); }
+      st.leg++; api.save(); if(st.leg===4) return api.solve(); api.sfx.right(); draw(); };
+  }
+  draw();
+}
+
+function cabin(box, api){
+  const st=api.state; st.at=st.at||0; const code=[2,7,5,6];
+  const fish=(x,y)=>`<path d="M${x} ${y}q15-14 30 0q-15 14-30 0zm0 0l-10-9v18z" fill="#ffb347"/>`;
+  const kid=x=>`<circle cx="${x}" cy="82" r="10" fill="#e7b48f"/><path d="M${x-13} 120c0-34 26-34 26 0z" fill="#c8384c"/>`;
+  const views={
+    'Photo':`<rect x="30" y="10" width="240" height="130" fill="#f1e9da"/><circle cx="90" cy="50" r="16" fill="#e7b48f"/><path d="M68 120c0-65 44-65 44 0z" fill="#10264a"/><circle cx="210" cy="50" r="16" fill="#e7b48f"/><path d="M188 120c0-65 44-65 44 0z" fill="#1f7a3f"/>${kid(132)}${kid(168)}`,
+    'Clock':`<circle cx="150" cy="75" r="62" fill="#f1f5fc" stroke="#d8c08a" stroke-width="8"/>${[...Array(12)].map((_,i)=>{const r=(i+1)*Math.PI/6;return `<text x="${150+Math.sin(r)*46}" y="${80-Math.cos(r)*46}" text-anchor="middle" font-size="13" fill="#111">${i+1}</text>`}).join('')}<path d="M150 75V25" stroke="#111" stroke-width="3"/><path d="M150 75L133 105" stroke="#111" stroke-width="6"/>`,
+    'Medals':`<rect x="20" y="20" width="260" height="110" fill="#4a1f2c"/>${[0,1,2,3,4].map(i=>`<path d="M${45+i*50} 35h20l-10 35z" fill="#3f7fe0"/><circle cx="${55+i*50}" cy="85" r="17" fill="#ffd55c"/>`).join('')}`,
+    'Porthole':`<circle cx="150" cy="75" r="68" fill="#0d4a75" stroke="#d8c08a" stroke-width="10"/>${fish(110,50)}${fish(165,75)}${fish(115,105)}`};
+  const play=station(box, api, c=>secret(c.a,"Captain's riddle",'<p>"My safe opens to four things, in this order: my <b>family</b>, my <b>last moment</b>, my <b>honours</b> and my <b>view</b>."</p>')+
+    secret(c.b,'Torn diary page','<ul><li>"Family" means the <b>children</b> in my photo.</li><li>My "last moment" is the <b>hour</b> the clock stopped (the short hand).</li><li>Count every honour.</li><li>Whatever my view shows, <b>double it</b>.</li></ul>'));
+  let look='', n=0;
+  function draw(){
+    play.innerHTML=`<p class="center">Search the cabin</p><p class="center">${Object.keys(views).map(k=>`<button type="button" class="${k===look?'':'alt'}" data-v="${k}">${k}</button>`).join(' ')}</p>${look?`<svg class="scene" viewBox="0 0 300 150" role="img" aria-label="The captain's ${look.toLowerCase()}">${views[look]}</svg>`:''}
+    <p class="center">The safe: number ${st.at+1} of 4</p>${slots(code.map((d,i)=>i<st.at?d:''),st.at)}<p class="center"><button type="button" class="alt big" data-d="-1">↺</button> <button type="button" class="big" id="enter" aria-label="Click in the number">${n}</button> <button type="button" class="alt big" data-d="1">↻</button></p><p class="center"><small>Turn with the arrows, then press the number to click it in.</small></p>`;
+    play.querySelectorAll('[data-v]').forEach(k=>k.onclick=()=>{ look=k.dataset.v; api.sfx.click(); draw(); });
+    play.querySelectorAll('[data-d]').forEach(k=>k.onclick=()=>{ n=(n+ +k.dataset.d+10)%10; api.tone(900,0,.04,'square',.05); draw(); });
+    play.querySelector('#enter').onclick=()=>{ if(n!==code[st.at]) return api.wrong('The safe stays shut.'); st.at++; n=0; api.save(); if(st.at===4) return api.solve(); api.sfx.right(); draw(); };
+  }
+  draw();
+}
+
+function finale(box, api){
+  const st=api.state; st.step=st.step||0;
+  const table=rows=>`<table class="data">${rows.map(r=>`<tr><td><b>${r[0]}</b><br>${r[1]}</td></tr>`).join('')}</table>`;
+  const order=['Seal hatches','Start pumps','Blow ballast','Raise periscope','Surface'];
+  const play=station(box, api, c=>secret(c.a,'Crew files, part 1',table([['Stroud, First Officer','Night watch · right-handed · knows Morse · red keycard'],['Reyes, Navigator','Night watch · left-handed · knows Morse · blue keycard'],['Barnaby, Cook','Night watch · left-handed · knows Morse · red keycard']])+'<p><b>Surfacing drill:</b> Seal the hatches before anything else. The periscope goes up fourth.</p>')+
+    secret(c.b,'Crew files, part 2',table([['Okoye, Engineer','Night watch · left-handed · no Morse · red keycard'],['Finch, Sonar operator','Day watch · left-handed · knows Morse · red keycard']])+'<p><b>Surfacing drill:</b> Pumps must run before ballast is blown. "Surface" is the final command.</p>'));
+  let done=0;
+  function draw(){
+    if(!st.step){
+      play.innerHTML=`<p class="card">Captain Hale is banging on the escape pod door, but it will only unlock when you name the saboteur. Check the <b>case file</b> against the crew files.</p><p class="center">${['Stroud','Reyes','Okoye','Finch','Barnaby'].map(n=>`<button type="button" class="alt" data-n="${n}">${n}</button>`).join(' ')}</p>`;
+      play.querySelectorAll('[data-n]').forEach(k=>k.onclick=()=>{ if(k.dataset.n!=='Barnaby') return api.wrong('The evidence does not fit.'); st.step=1; api.save(); api.sfx.right(); draw(); api.note('Barnaby! The pod opens and the captain is free. Now get us to the surface.'); });
+    } else {
+      play.innerHTML=`<p class="card">🧑‍✈️ <b>Captain Hale:</b> "It was the cook! Now surface this boat, in the right order."</p>${slots(order.map((_,i)=>i<done?'✓':i+1),done)}<p class="center">${['Blow ballast','Surface','Seal hatches','Raise periscope','Start pumps'].map(n=>`<button type="button" data-o="${n}" class="alt" ${order.indexOf(n)<done?'disabled':''}>${n}</button>`).join(' ')}</p>`;
+      play.querySelectorAll('[data-o]').forEach(k=>k.onclick=()=>{ if(k.dataset.o!==order[done]){ done=0; draw(); return api.wrong('Alarms! Start the drill again.'); } done++; if(done===5) return api.solve(); api.tone(300+done*120,0,.3,'triangle'); draw(); });
+    }
+  }
+  draw();
+}
+
+Game.start({
+id:'sub', title:'Submarine', key:'submarine-v1', minutes:60, guide:'Surface Control', players:true,
+lateText:"Time's up! The hull is creaking. You can still finish, but without a certificate or hall of fame place.",
+cover: sea('A submarine sinking into the deep', boat(300,90)),
+intro:'The research submarine Marlin is sinking and Captain Hale has vanished. Somebody on board did this. No one player will have all the information, so talk to each other. Number yourselves Player 1, 2, 3 and so on, and turn your sound up.',
+winTitle:'You surfaced!',
+winArt: scene('The submarine on the surface in daylight','<circle cx="500" cy="40" r="25" fill="#ffd55c"/>'+boat(280,110)+'<path d="M0 125q30-14 60 0t60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0V170H0z" fill="#0d4a75"/>','#6fb8e8','#0d4a75'),
+winText:'The Marlin bursts into the sunlight. Captain Hale shakes your hands while Barnaby explains that he wanted to sell the secret sea charts. He will be doing a lot of washing up.',
+rooms:[
+{name:'The Radio Room', art: sea('A radio set with a flashing lamp','<rect x="200" y="40" width="200" height="95" rx="10" fill="#3b4a66"/><circle cx="250" cy="90" r="24" fill="#111"/><circle cx="350" cy="90" r="24" fill="#111"/><circle class="blink" cx="300" cy="60" r="9" fill="#ff5c6c"/>'),
+ msg:'Marlin, our voice link is down. We can only send Morse. Receive our message one letter at a time, then reply.', mount:radio,
+ hints:['T25lIHBsYXllciBwbGF5cyB0aGUgc2lnbmFsIGFuZCBjYWxscyBvdXQgc2hvcnQgYW5kIGxvbmcuIFRoZSBjb2RlYm9vayBob2xkZXIgdHVybnMgaXQgaW50byBhIGxldHRlci4=','VGhlIG1lc3NhZ2UgaXMgSEFUQ0guIEZvciB0aGUgcmVwbHksIHRoaW5rIGFib3V0IHdoYXQgeW91IGJyZWF0aGUu','UmVwbHkgQUlSOiBBIGlzIHNob3J0IGxvbmcsIEkgaXMgc2hvcnQgc2hvcnQsIFIgaXMgc2hvcnQgbG9uZyBzaG9ydC4=']},
+{name:'The Sonar Room', art: sea('Sound waves spreading through the water',[30,60,90].map((r,i)=>`<circle class="blink" style="animation-delay:${i*.4}s" cx="300" cy="85" r="${r}" fill="none" stroke="#5ee08f" stroke-width="3"/>`).join('')),
+ msg:'Rescue beacons have been dropped around you. Lock on to all four, one at a time. Decoys will cost you.', mount:sonar, evidence:'The sonar log was wiped by someone on the <b>night watch</b>.',
+ hints:['UHV0IGJvdGggc2VjcmV0IGNhcmRzIHRvZ2V0aGVyIGJlZm9yZSBsaXN0ZW5pbmcu','VHVybiBlYWNoIHNpZ25hdHVyZSByb3VuZDogdGhlIGZpcnN0IGJlYWNvbiBzb3VuZHMgbG93LCBoaWdoLCBoaWdoLg==','TG9jayBjb250YWN0cyAyLCA0LCA2IGFuZCA4LCBpbiB0aGF0IG9yZGVyLg==']},
+{name:'The Pump Room', art: sea('Pipes and valve wheels','<path d="M0 60h600M150 60v90M450 60v90" stroke="#8a6a45" stroke-width="18"/>'+[150,300,450].map(x=>`<g transform="translate(${x} 60)"><circle r="26" fill="none" stroke="#ff5c6c" stroke-width="7"/><path d="M-26 0h52M0-26v52" stroke="#ff5c6c" stroke-width="5"/></g>`).join('')),
+ msg:'Water is pouring in. Set the three pressure valves, one at a time.', mount:dials, evidence:'The flood valves were opened with a <b>red keycard</b>.',
+ hints:['T25lIHBsYXllciBoYXMgdGhlIHN1bXMgYW5kIGFub3RoZXIgaGFzIHRoZSBudW1iZXJzLiBSZWFkIGJvdGggb3V0Lg==','VmFsdmUgQSBpcyAzNi4gVXNlIGl0IHRvIHdvcmsgb3V0IFZhbHZlIEIu','U2V0IEEgdG8gMzYsIEIgdG8gMTggYW5kIEMgdG8gNTQu']},
+{name:'The Engine Room', art: sea('A damaged engine with sparks','<rect x="170" y="50" width="260" height="90" rx="20" fill="#3b4a66"/>'+[220,300,380].map(x=>`<circle cx="${x}" cy="95" r="27" fill="#1b2436" stroke="#9dc2ff" stroke-width="5"/>`).join('')+'<g class="blink" fill="#ffd55c" font-size="34"><text x="150" y="60">⚡</text><text x="430" y="55">⚡</text></g>'),
+ msg:'The power cables have been pulled out. Reconnect one system at a time. Every system needs the right colour in the right socket.', mount:wiring, evidence:'A note in <b>Morse code</b> was scratched under the panel, so the saboteur knows Morse.',
+ hints:['V29yayBvdXQgZWFjaCBjb2xvdXIgZnJvbSBvbmUgY2FyZCBhbmQgZWFjaCBzb2NrZXQgZnJvbSB0aGUgb3RoZXIu','TGlnaHRzIHRha2UgdGhlIHllbGxvdyBjYWJsZSBpbiBzb2NrZXQgNC4=','TGlnaHRzIHllbGxvdyA0LCBBaXIgYmx1ZSAyLCBQdW1wcyBncmVlbiAxLCBFbmdpbmVzIHJlZCAzLg==']},
+{name:'The Helm', art: sea('Steering the submarine past rocks','<path d="M0 170l60-70 50 45 40-35 60 60zM390 170l70-85 45 55 40-40 55 70z" fill="#2c3a52"/>'+boat(300,60)),
+ msg:'You have power! Steer through the rocks, one leg of the route at a time.', mount:helm,
+ hints:['VGhlIGxvZyBnaXZlcyB0cnVlIGRpcmVjdGlvbnMuIFRoZSBzYWJvdGFnZSByZXBvcnQgdGVsbHMgeW91IHdoaWNoIGFycm93IGdpdmVzIGVhY2ggb25lLg==','VG8gZ28gTm9ydGggcHJlc3MgdGhlIHJpZ2h0IGFycm93LiBUbyBnbyBFYXN0IHByZXNzIHRoZSBkb3duIGFycm93Lg==','UHJlc3MgcmlnaHQgMyB0aW1lcywgZG93biA0IHRpbWVzLCByaWdodCB0d2ljZSwgZG93biB0d2ljZSwgZW5kaW5nIGVhY2ggbGVnIGFzIHlvdSBnby4=']},
+{name:"The Captain's Cabin", art: sea('The captain’s cabin with a safe','<rect x="240" y="40" width="120" height="100" rx="8" fill="#3b4a66" stroke="#d8c08a" stroke-width="5"/><circle cx="300" cy="90" r="24" fill="#1b2436" stroke="#fff" stroke-width="3"/><path d="M300 90v-18" stroke="#fff" stroke-width="3"/>'),
+ msg:'The captain keeps evidence in the safe. Search the cabin and open it, one number at a time.', mount:cabin, evidence:'The plan in the safe has ink smudged by a <b>left-handed</b> writer.',
+ hints:['VGhlIHJpZGRsZSBnaXZlcyB0aGUgb3JkZXIuIFRoZSBkaWFyeSBzYXlzIHdoYXQgdG8gY291bnQu','VGhlIGZpcnN0IG51bWJlciBpcyAyIGFuZCB0aGUgc2Vjb25kIGlzIDcu','VGhlIGNvbWJpbmF0aW9uIGlzIDIsIDcsIDUsIDYu']},
+{name:'The Escape Pod', art: sea('A locked escape pod','<ellipse cx="300" cy="90" rx="90" ry="60" fill="#5b6d8f"/><circle cx="300" cy="90" r="30" fill="#ffd55c" opacity=".8"/><text class="blink" x="300" y="100" text-anchor="middle" font-size="28">✊</text>'),
+ msg:'This is it. Name the saboteur, free the captain and surface.', mount:finale,
+ hints:['Q3Jvc3Mgb2ZmIGFueW9uZSB3aG8gZG9lcyBub3QgbWF0Y2ggYWxsIGZvdXIgcGllY2VzIG9mIGV2aWRlbmNlLg==','VGhlIHNhYm90ZXVyIGlzIEJhcm5hYnksIHRoZSBjb29rLg==','T3JkZXI6IFNlYWwgaGF0Y2hlcywgU3RhcnQgcHVtcHMsIEJsb3cgYmFsbGFzdCwgUmFpc2UgcGVyaXNjb3BlLCBTdXJmYWNlLg==']}
+]});
+</script><div id="gate">
+<form id="gf"><h1>Submarine</h1>
+<label>Team password<input id="gp" type="password" autocomplete="off"></label><button>Enter</button>
+<p id="ge" role="status"></p><p><a href="index.html">← All escape rooms</a></p></form></div>
+<script>
+// Only a SHA-256 fingerprint of the password is stored.
+// To change it: open this page in a browser, press F12, choose Console and run
+//   await fingerprint('NEWPASSWORD')
+// then paste the result below.
+const PASSWORD_HASH = '877ceea148c71e95205a44a8896686ebbc3ad9a4807d7c0ade674ed572069577';
+async function fingerprint(t){
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t.trim()));
+  return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+const behind = document.querySelectorAll('header, main');
+const unlock = () => { document.getElementById('gate').remove(); behind.forEach(e=>e.inert=false); };
+behind.forEach(e=>e.inert=true);
+let open = false; try { open = sessionStorage.getItem('sub-open')===PASSWORD_HASH; } catch(e){}
+if(open) unlock();
+else document.getElementById('gf').onsubmit = async e => { e.preventDefault();
+  if(await fingerprint(document.getElementById('gp').value)===PASSWORD_HASH){ try{sessionStorage.setItem('sub-open',PASSWORD_HASH)}catch(x){} unlock(); }
+  else document.getElementById('ge').textContent='Wrong password.'; };
+</script>
+</body></html>
