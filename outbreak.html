@@ -75,30 +75,8 @@ rooms:[
  hints:['Rmlyc3QgZmluZCB0aGUgZ2FzIHdlIG5lZWQgdG8gYnJlYXRoZSBpbiB0aGUgdGFibGUuIEl0cyBhdG9taWMgbnVtYmVyIGlzIHRoZSBsdWNreSBudW1iZXIu','VGhlIGx1Y2t5IG51bWJlciBpcyA4LiBUYWtlIDggZnJvbSBldmVyeSBudW1iZXIsIHRoZW4gbG9vayB1cCBlYWNoIHN5bWJvbC4=','VGhlIHBhc3N3b3JkIGlzIFNQT1JFUy4=']},
 {name:'DNA Lab',
  art: helix(),
- msg:'DNA looks like a twisted ladder, and half of this one is missing. Rebuild it, then use it to find the password.',
- mount(box, api){
-  const top=[...'GTACTTCGAGAC'], pair={A:'T',T:'A',C:'G',G:'C'};
-  const chart=[['AAG','K'],['ATG','M'],['CAA','Q'],['CAT','H'],['CCA','P'],['CGA','R'],['CTG','L'],['CTT','L'],['GAA','E'],['GAC','D'],['GAT','N'],['GCT','A'],['GGT','G'],['GTA','V']];
-  const mine=api.state.dna||(api.state.dna=Array(12).fill(''));
-  let at=mine.findIndex(x=>!x), note='';
-  const base=l=>l?`<i class="base b${l}">${l}</i>`:'<i class="base gap">?</i>';
-  function draw(){
-   const done=mine.every(x=>x);
-   box.innerHTML=`<p class="step"><b>Step 1: fill the gaps.</b> Bases only join in these pairs:</p>
-    <p class="pairs">${base('A')}+${base('T')}<span></span>${base('C')}+${base('G')}</p>
-    <div class="ladder">${[0,3,6,9].map(g=>`<div class="three">${[g,g+1,g+2].map(i=>`<button type="button" class="rung ${i===at?'now':''}" data-i="${i}" ${mine[i]?'disabled':''} aria-label="Top base ${top[i]}, partner ${mine[i]||'missing'}">${base(top[i])}${base(mine[i])}</button>`).join('')}</div>`).join('')}</div>`+
-    (done
-     ? `<p class="step"><b>Step 2: decode.</b> Read the <b>bottom</b> row three letters at a time. Each group of three is one letter of the password.</p>
-        <div class="codes">${[0,3,6,9].map(g=>`<span>${mine.slice(g,g+3).join('')}<b>?</b></span>`).join('')}</div>
-        <div class="chartlist">${chart.map(([c,l])=>`<span>${c} = <b>${l}</b></span>`).join('')}</div>`
-     : `<p class="center">Which base joins the <b>${top[at]}</b> in the highlighted gap?</p><p class="picks">${['A','T','C','G'].map(l=>`<button type="button" class="base b${l}" data-p="${l}">${l}</button>`).join('')}</p><p class="center" aria-live="polite">${note}</p>`);
-   box.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{ at=+b.dataset.i; note=''; api.sfx.click(); draw(); });
-   box.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ const l=b.dataset.p;
-    if(l!==pair[top[at]]){ note=`${l} does not join ${top[at]}. Check the pairs above. (No time lost.)`; api.tone(200,0,.15,'square',.08); return draw(); }
-    mine[at]=l; at=mine.findIndex(x=>!x); note=''; api.tone(880,0,.12,'triangle'); api.save(); draw(); });
-  }
-  draw();
- },
+ msg:'To unlock the analyser, build the partner of this strand. A always pairs with T, and C always pairs with G. Then read your new strand three letters at a time and decode it with the lab chart. It spells a word.',
+ body:'<div class="card mono center">G T A C T T C G A G A C</div><table class="data center"><tr><th>Code</th><th>Letter</th><th>Code</th><th>Letter</th></tr>'+[['AAG','K','CTG','L'],['ATG','M','CTT','L'],['CAA','Q','GAA','E'],['CAT','H','GAC','D'],['CCA','P','GCT','A'],['CGA','R','GGT','G'],['GAT','N','GTA','V']].map(r=>'<tr>'+r.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')+'</table>',
  ask:'Decoded word', a:8677999,
  hints:['RG8gbm90IGRlY29kZSB0aGUgc3RyYW5kIHNob3duLiBTd2FwIGVhY2ggbGV0dGVyIGZvciBpdHMgcGFydG5lciBmaXJzdC4=','VGhlIHBhcnRuZXIgc3RyYW5kIHN0YXJ0cyBDQVQgR0FBLg==','VGhlIHBhcnRuZXIgc3RyYW5kIGlzIENBVCBHQUEgR0NUIENURywgd2hpY2ggc3BlbGxzIEhFQUwu']},
 {name:'The Antidote',
