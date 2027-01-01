@@ -217,7 +217,7 @@ rooms:[
 // To change it: open this page in a browser, press F12, choose Console and run
 //   await fingerprint('NEWPASSWORD')
 // then paste the result below.
-const PASSWORD_HASH = '877ceea148c71e95205a44a8896686ebbc3ad9a4807d7c0ade674ed572069577';
+const PASSWORD_HASH = '1ded324ee919c627faa001f75c08832cb948bf3762f7a071398f09df96490a82';
 async function fingerprint(t){
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t.trim()));
   return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('');
